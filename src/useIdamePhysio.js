@@ -4,11 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createPhysio, step as stepPhysio, snapshot, giveDrug, giveFluid, giveSpinal, setVolatile, setInputs,
   setStimulus, setAlveolarOxygen, triggerReaction, triggerMH, previewVentilation,
-} from './engines/physio/engine.js';
-import { assessDrug, parseTags } from './engines/physio/risk.js';
-import { medicationInput } from './engines/physio/medicationInput.js';
-import { ventilatorInputs } from './engines/physio/ventilatorInputs.js';
-export { infusionMgPerMin } from './engines/physio/medicationInput.js';
+  assessDrug, parseTags, medicationInput, ventilatorInputs,
+} from './engines/physio/index.js';
+export { infusionMgPerMin } from './engines/physio/index.js';
 
 const useLatest = (value) => {
   const ref = useRef(value);
