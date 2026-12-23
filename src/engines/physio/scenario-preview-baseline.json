@@ -1,0 +1,866 @@
+[
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 8,
+      "tidalVolume": 450
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 8,
+      "tidalVolume": 450
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 6,
+      "tidalVolume": 376
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 6,
+      "tidalVolume": 376
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 2,
+      "tidalVolume": 252
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 2,
+      "tidalVolume": 252
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 14,
+      "tidalVolume": 450
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 14,
+      "tidalVolume": 450
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 10,
+      "tidalVolume": 376
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 10,
+      "tidalVolume": 376
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 3,
+      "tidalVolume": 252
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 3,
+      "tidalVolume": 252
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 24,
+      "tidalVolume": 450
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 24,
+      "tidalVolume": 450
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 17,
+      "tidalVolume": 376
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 17,
+      "tidalVolume": 376
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 5,
+      "tidalVolume": 252
+    }
+  },
+  {
+    "input": {
+      "mode": "VCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 5,
+      "tidalVolume": 252
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 8,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 8,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 6,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 6,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 2,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 2,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 14,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 14,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 10,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 10,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 3,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 3,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 24,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 24,
+      "tidalVolume": 413
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 17,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 17,
+      "tidalVolume": 348
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 5,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "PCV",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 5,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 8,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 8,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 6,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 6,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 2,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 8,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 2,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 14,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 14,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 10,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 10,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 3,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 14,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 3,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 24,
+      "tidalVolume": 420
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 24,
+      "tidalVolume": 413
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 17,
+      "tidalVolume": 351
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.3,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 17,
+      "tidalVolume": 348
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0
+    },
+    "expected": {
+      "rate": 5,
+      "tidalVolume": 235
+    }
+  },
+  {
+    "input": {
+      "mode": "SPONT",
+      "rate": 24,
+      "tidalVolume": 450,
+      "inspiratoryPressure": 20,
+      "compliance": 35,
+      "peep": 8,
+      "suppression": 0.8,
+      "obstruction": 0.4
+    },
+    "expected": {
+      "rate": 5,
+      "tidalVolume": 235
+    }
+  }
+]

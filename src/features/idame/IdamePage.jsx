@@ -12,9 +12,8 @@ import { EventModal, planEvents, pickEvent, rememberEvent } from '../../IdameEve
 import { applyClick, getAudio, sting } from '../../monitorSound.js';
 import Ventilator from '../../Ventilator.jsx';
 import { scoreIdame } from '../../DrugKnowledge.js';
-import { calculateMap } from '../../engines/PhysiologyEngine.js';
+import { calculateMap, startRecruitment } from '../../engines/physio/index.js';
 import { administer, useIdamePhysio } from '../../useIdamePhysio.js';
-import { startRecruitment } from '../../engines/physio/engine.js';
 import { useSettings } from '../../settings.js';
 import MiniVitalsMonitor from '../../components/monitor/MiniVitalsMonitor.jsx';
 import { EMPTY_INTAKE, INTENTS, INTERVIEW_QUESTIONS, REQUIRED_CHECKS, STEPS, defaultVentSettings, pickRandom } from './constants.js';

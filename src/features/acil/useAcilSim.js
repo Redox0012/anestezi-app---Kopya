@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSettings } from '../../settings.js';
 import { createAcilPhysio, acilGive, acilStep, volumeDeficitEstimate, previewAcilVentilation } from '../../acilPhysio.js';
-import { giveFluid, startRecruitment } from '../../engines/physio/engine.js';
+import { giveFluid, startRecruitment } from '../../engines/physio/index.js';
 import { convert } from '../../DrugKnowledge.js';
 import { sting as stingFx, chime, applyClick, tickClick, getAudio } from '../../monitorSound.js';
-import { doseResponse, effectSiteExposure, getPharmacologyProfile, interactionFactor, patientSensitivity, deriveAnestheticPharmacodynamics } from '../../engines/PharmacologyEngine.js';
-import { calculateHemodynamics, calculateMap, deriveRespiratoryState, integrateVitals } from '../../engines/PhysiologyEngine.js';
+import { doseResponse, effectSiteExposure, getPharmacologyProfile, interactionFactor, patientSensitivity, deriveAnestheticPharmacodynamics } from '../../engines/physio/index.js';
+import { calculateHemodynamics, calculateMap, scenarioBreathPreview, integrateVitals } from '../../engines/physio/index.js';
 import { recordResult } from '../../progress.js';
 import { parseLocalizedNumber } from '../../utils/numberInput.js';
 import { ANESTHESIA_DRUG_CABINET } from '../../data/drugCabinet.js';
@@ -108,13 +108,11 @@ export function useAcilSim({ isActive, audioMuted }) {
   const acuteDepression = acuteMechanisms.respiratoryDepression;
   const acuteBmi = currentScenario.patient.weight / ((currentScenario.patient.height / 100) ** 2);
   const acuteCompliance = (ventSettings.vt / 10) * (acuteBmi >= 40 ? 0.74 : acuteBmi >= 32 ? 0.84 : 1);
-  const acuteRespiratoryState = deriveRespiratoryState({
+  const acuteRespiratoryState = scenarioBreathPreview({
     rate: ventSettings.rate, tidalVolume: ventSettings.vt, mode: ventSettings.mode, inspiratoryPressure: ventSettings.inspiratoryPressure,
-    compliance: acuteCompliance, etco2: currentScenario.initialVitals.etco2,
-    spo2: currentScenario.initialVitals.spo2, fio2: ventSettings.fio2, peep: ventSettings.peep,
+    compliance: acuteCompliance, peep: ventSettings.peep,
     suppression: ventSettings.mode === 'SPONT' ? Math.min(0.8, acuteDepression) : 0,
     obstruction: Math.max(0, Math.min(0.85, Math.max((currentScenario.initialVitals.ppeak - 18) / 38, /asthma|astım|koah|copd|obstrüktif/i.test(currentScenario.patient.history || '') ? 0.22 : 0))),
-    baselineRate: 14, baselineTidalVolume: 450,
   });
 
   useEffect(() => {

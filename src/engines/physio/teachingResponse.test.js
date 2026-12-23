@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { doseResponse, effectEnvelope, getPharmacologyProfile, interactionFactor, patientSensitivity, deriveAnestheticPharmacodynamics } from './PharmacologyEngine.js';
-import { calculateHemodynamics, calculateMap, deriveRespiratoryState, integrateVitals } from './PhysiologyEngine.js';
-import { drugVitalShift, evaluateDose, medicationDoseUnit, scoreIdame } from '../DrugKnowledge.js';
+import { doseResponse, effectEnvelope, getPharmacologyProfile, interactionFactor, patientSensitivity, deriveAnestheticPharmacodynamics, createPhysio, previewVentilation, scenarioBreathPreview, calculateHemodynamics, calculateMap, integrateVitals, ventilatorInputs } from './index.js';
+import { drugVitalShift, evaluateDose, medicationDoseUnit, scoreIdame } from '../../DrugKnowledge.js';
 
 test('relative exposure response is smooth and has no minimum effect floor', () => {
   assert.equal(doseResponse(0), 0);
@@ -77,14 +76,15 @@ test('maintenance medicine form uses total-dose units and reviews planned versus
   assert.equal(appliedResult.coverageNotes.find((note) => note.text.startsWith('İndüksiyon ajanı')).ok, true);
 });
 
-test('ventilator changes affect simulated ventilation, oxygenation and pressure', () => {
-  const baseline = deriveRespiratoryState({ rate: 12, tidalVolume: 450, etco2: 36, spo2: 96, baselineRate: 12, baselineTidalVolume: 450, fio2: 50, peep: 5 });
-  const changed = deriveRespiratoryState({ rate: 18, tidalVolume: 450, etco2: 36, spo2: 96, baselineRate: 12, baselineTidalVolume: 450, fio2: 70, peep: 8, obstruction: 0.4 });
-  assert.ok(changed.etco2 < baseline.etco2);
-  assert.ok(changed.spo2 > baseline.spo2);
-  assert.ok(changed.peakPressure > baseline.peakPressure);
-  const pressureMode = deriveRespiratoryState({ mode: 'PCV', rate: 12, tidalVolume: 450, inspiratoryPressure: 20, peep: 5, compliance: 30, baselineRate: 12, baselineTidalVolume: 450 });
-  assert.equal(pressureMode.tidalVolume, 450);
+test('ventilator preview and scenario rate use the shared physiology API', () => {
+  const sim = createPhysio({ age: '35 yaş', weight: 75, height: 178 }, {}, { seed: 1, noVariability: true });
+  const base = { mode: 'VCV', rate: 12, vt: 450, peep: 5, fio2: 50 };
+  const before = previewVentilation(sim, ventilatorInputs(base));
+  const after = previewVentilation(sim, ventilatorInputs({ ...base, rate: 18, peep: 8, fio2: 70 }));
+  assert.ok(before.rr >= 12);
+  assert.ok(after.rr >= 18);
+  assert.ok(after.ppeak > before.ppeak);
+  assert.equal(scenarioBreathPreview({ rate: 18, tidalVolume: 450, suppression: 0.3 }).rate, 13);
 });
 
 test('shared physiology integration is deterministic and MAP is derived from pressure', () => {
