@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSettings } from '../../settings.js';
-import { createAcilPhysio, acilGive, acilStep, volumeDeficitEstimate, previewAcilVentilation } from '../../acilPhysio.js';
+import { createAcilPhysio, acilGive, acilStep, volumeDeficitEstimate, previewAcilVentilation, getAcilHb, assessAcilDrug, relieveAcilPathology } from '../../acilPhysio.js';
 import { giveFluid, startRecruitment } from '../../engines/physio/index.js';
 import { convert } from '../../DrugKnowledge.js';
 import { sting as stingFx, chime, applyClick, tickClick, getAudio } from '../../monitorSound.js';
-import { doseResponse, effectSiteExposure, getPharmacologyProfile, interactionFactor, patientSensitivity, deriveAnestheticPharmacodynamics } from '../../engines/physio/index.js';
-import { calculateHemodynamics, calculateMap, scenarioBreathPreview, integrateVitals } from '../../engines/physio/index.js';
+import { doseResponse, effectSiteExposure, getPharmacologyProfile, interactionFactor, patientSensitivity, deriveAnestheticPharmacodynamics, integrateVitals } from '../../engines/physio/index.js';
 import { recordResult } from '../../progress.js';
 import { parseLocalizedNumber } from '../../utils/numberInput.js';
 import { ANESTHESIA_DRUG_CABINET } from '../../data/drugCabinet.js';
@@ -38,7 +37,6 @@ export function useAcilSim({ isActive, audioMuted }) {
   const physiologyTargetsRef = useRef(physiologyTargets);
   useEffect(() => { physiologyTargetsRef.current = physiologyTargets; }, [physiologyTargets]);
 
-  const [drugEffectSnapshot, setDrugEffectSnapshot] = useState([]);
   const [ventSettings, setVentSettings] = useState(() => createAcuteVentSettings(CLINICAL_SCENARIOS[0].patient));
   const [ventSettingsOpen, setVentSettingsOpen] = useState(false);
   const [bloodGasSamples, setBloodGasSamples] = useState([]);
@@ -57,6 +55,8 @@ export function useAcilSim({ isActive, audioMuted }) {
   const [handoffChecklist, setHandoffChecklist] = useState({ background: false, interventions: false, currentStatus: false });
 
   const [appliedInterventions, setAppliedInterventions] = useState([]);
+  const appliedInterventionsRef = useRef(appliedInterventions);
+  useEffect(() => { appliedInterventionsRef.current = appliedInterventions; }, [appliedInterventions]);
   const [rawActionLog, setRawActionLog] = useState([]);
   const [logMessages, setLogMessages] = useState([]);
   const [elapsedTime, setElapsedTime] = useState(0);
@@ -79,7 +79,6 @@ export function useAcilSim({ isActive, audioMuted }) {
   const chimedRef = useRef(false);
   const drugEffectEventsRef = useRef([]);
   const mechanismOffsetsRef = useRef({});
-  const ventilatorReturnOffsetsRef = useRef({});
   const simulationTimeRef = useRef(0);
 
   const filteredScenarios = CLINICAL_SCENARIOS
@@ -99,21 +98,10 @@ export function useAcilSim({ isActive, audioMuted }) {
   useEffect(() => { ventRef.current = ventSettings; });
   const ensureAcil = () => {
     if (!acilPhysioRef.current || acilPhysioRef.current.run !== scenarioRunRef.current || acilPhysioRef.current.scenarioId !== currentScenario.id) {
-      acilPhysioRef.current = createAcilPhysio(currentScenario, ventRef.current, scenarioRunRef.current);
+      acilPhysioRef.current = createAcilPhysio(currentScenario, ventRef.current, scenarioRunRef.current, clinicalContext);
     }
     return acilPhysioRef.current;
   };
-
-  const acuteMechanisms = deriveAnestheticPharmacodynamics(drugEffectSnapshot, simulationTimeMs);
-  const acuteDepression = acuteMechanisms.respiratoryDepression;
-  const acuteBmi = currentScenario.patient.weight / ((currentScenario.patient.height / 100) ** 2);
-  const acuteCompliance = (ventSettings.vt / 10) * (acuteBmi >= 40 ? 0.74 : acuteBmi >= 32 ? 0.84 : 1);
-  const acuteRespiratoryState = scenarioBreathPreview({
-    rate: ventSettings.rate, tidalVolume: ventSettings.vt, mode: ventSettings.mode, inspiratoryPressure: ventSettings.inspiratoryPressure,
-    compliance: acuteCompliance, peep: ventSettings.peep,
-    suppression: ventSettings.mode === 'SPONT' ? Math.min(0.8, acuteDepression) : 0,
-    obstruction: Math.max(0, Math.min(0.85, Math.max((currentScenario.initialVitals.ppeak - 18) / 38, /asthma|astım|koah|copd|obstrüktif/i.test(currentScenario.patient.history || '') ? 0.22 : 0))),
-  });
 
   useEffect(() => {
     if (!ventSettingsOpen) return undefined;
@@ -121,11 +109,6 @@ export function useAcilSim({ isActive, audioMuted }) {
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [ventSettingsOpen]);
-
-  useEffect(() => {
-    if (!scenarioStarted || scenarioFinished) return;
-    setPhysiologyTargets((previous) => ({ ...previous, rr: acuteRespiratoryState.rate })); // eslint-disable-line react-hooks/set-state-in-effect
-  }, [scenarioStarted, scenarioFinished, acuteRespiratoryState.rate]);
 
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
@@ -156,10 +139,6 @@ export function useAcilSim({ isActive, audioMuted }) {
 
         const now = simulationTimeRef.current;
         drugEffectEventsRef.current = drugEffectEventsRef.current.filter((event) => effectSiteExposure(event.startedAt, now, event.drugId) > 0.003);
-        setDrugEffectSnapshot(drugEffectEventsRef.current.map((event) => {
-          const fraction = effectSiteExposure(event.startedAt, now, event.drugId);
-          return { id: event.id, drugId: event.drugId, group: event.profile.group, strength: event.scale, startedAt: event.startedAt, fraction };
-        }));
         const drugDelta = {};
         const mechanismEvents = drugEffectEventsRef.current.filter((event) => event.mechanistic);
         const pd = deriveAnestheticPharmacodynamics(mechanismEvents.map((event) => ({ drugId: event.drugId, group: event.group, strength: event.scale, startedAt: event.startedAt })), now);
@@ -169,7 +148,9 @@ export function useAcilSim({ isActive, audioMuted }) {
         const deficit = volumeDeficitEstimate(currentScenario.initialVitals, (baseTargets.hr ?? 0) - (prevOff.hr || 0), (baseTargets.bpSys ?? 0) - (prevOff.bpSys || 0));
         const eo = acilStep(acilEngine, simulationSpeed, ventRef.current, deficit, { spo2: baseTargets.spo2 ?? 98, etco2: baseTargets.etco2 ?? 38, ppeak: baseTargets.ppeak ?? 18 });
         acilAbsRef.current = eo.abs;
-        setVentMech(eo.snap);
+        const ventPrevNow = previewAcilVentilation(acilEngine, ventRef.current);
+        setVentMech(ventPrevNow ? { ...eo.snap, ...ventPrevNow } : eo.snap);
+        setVentPreview((prev) => (prev ? null : prev));
         const nextMechanismOffsets = {
           hrEngine: eo.hr, sysEngine: eo.bpSys, diaEngine: eo.bpDia,
           hr: eo.hr - pd.vagalTone * 24 + pd.sympatheticTone * 26 + pd.indirectSympathetic * 13 + pd.betaAgonism * 12 - pd.betaBlockade * 18,
@@ -188,31 +169,46 @@ export function useAcilSim({ isActive, audioMuted }) {
           event.previousEnvelope = envelope;
           if (!event.mechanistic) Object.entries(event.values).forEach(([key, value]) => { drugDelta[key] = (drugDelta[key] || 0) + value * event.scale * change; });
         });
-        if (Object.keys(drugDelta).length) {
+
+        const mandatoryReqs = currentScenario.requiredActions.filter((action) => !action.optional);
+        const doneMandatoryIds = new Set(appliedInterventionsRef.current.filter((action) => !action.optional).map((action) => action.id));
+        const remainingCrisisRatio = mandatoryReqs.length
+          ? Math.max(0, 1 - doneMandatoryIds.size / mandatoryReqs.length)
+          : 0;
+        const recovery = remainingCrisisRatio === 0 ? currentScenario.recoveryTargets : null;
+
+        if (Object.keys(drugDelta).length || recovery) {
+          const stabAlpha = 1 - Math.exp(-simulationSpeed / 14);
           setPhysiologyTargets((previous) => {
             const next = { ...previous };
             Object.entries(drugDelta).forEach(([key, value]) => { next[key] = (next[key] ?? vitalsRef.current[key] ?? 0) + value; });
+            if (recovery) {
+              Object.entries(recovery).forEach(([key, targetVal]) => {
+                if (!Number.isFinite(targetVal) || !Number.isFinite(next[key])) return;
+                const moved = next[key] + (targetVal - next[key]) * stabAlpha;
+                next[key] = key === 'temp' ? Number(moved.toFixed(1)) : moved;
+              });
+            }
             return next;
           });
         }
         setVitals((prevVitals) => {
           const targets = physiologyTargetsRef.current;
-          const rates = currentScenario.decayRates || {};
+          const rawRates = currentScenario.decayRates || {};
+          const scaledRates = {};
+          Object.entries(rawRates).forEach(([key, rate]) => {
+            scaledRates[key] = rate * remainingCrisisRatio;
+          });
           const dt = 1 - ((1 - 0.35) ** simulationSpeed);
           const integrated = integrateVitals(prevVitals, targets, {
-            rates, dt, drift: 0.4 * simulationSpeed,
+            rates: scaledRates, dt, drift: 0.4 * simulationSpeed * remainingCrisisRatio,
             bounds: {
               hr: [30, 185], rr: [2, 80], bpSys: [35, 220], bpDia: [20, 130], spo2: [40, 100],
               etco2: [10, 95], ppeak: [5, 60], temp: [30, 43, 1], bis: [0, 100], tof: [0, 100],
             },
           });
-          const hemodynamics = calculateHemodynamics({
-            heartRate: integrated.hr, systolic: integrated.bpSys, diastolic: integrated.bpDia,
-            baselineMap: calculateMap(currentScenario.initialVitals.bpSys, currentScenario.initialVitals.bpDia),
-            baroreflex: targets.hr > 30,
-          });
           const abs = acilAbsRef.current;
-          return { ...integrated, hr: hemodynamics.heartRate, ...(abs ? { spo2: abs.spo2, etco2: abs.etco2, ppeak: abs.ppeak, rr: abs.rr } : {}) };
+          return { ...integrated, ...(abs ? { spo2: abs.spo2, etco2: abs.etco2, ppeak: abs.ppeak, rr: abs.rr } : {}) };
         });
       }, 1000);
     }
@@ -252,10 +248,11 @@ export function useAcilSim({ isActive, audioMuted }) {
     setConsultationMessage(null);
     const nextVent = createAcuteVentSettings(currentScenario.patient);
     setVentSettings(nextVent);
+    setVentMech(null);
+    setVentPreview(null);
     drugEffectEventsRef.current = [];
     mechanismOffsetsRef.current = {};
-    ventilatorReturnOffsetsRef.current = {};
-    setDrugEffectSnapshot([]);
+    appliedInterventionsRef.current = [];
     setVitals({ ...currentScenario.initialVitals, rr: nextVent.rate, tof: 100 });
     setPhysiologyTargets({ ...currentScenario.initialVitals, rr: nextVent.rate, tof: 100 });
     setBloodGasSamples([]);
@@ -284,10 +281,11 @@ export function useAcilSim({ isActive, audioMuted }) {
     setLowerQuickActionsOpen(false);
     const nextVent = createAcuteVentSettings(CLINICAL_SCENARIOS[idx].patient);
     setVentSettings(nextVent);
+    setVentMech(null);
+    setVentPreview(null);
     drugEffectEventsRef.current = [];
     mechanismOffsetsRef.current = {};
-    ventilatorReturnOffsetsRef.current = {};
-    setDrugEffectSnapshot([]);
+    appliedInterventionsRef.current = [];
     setVitals({ ...CLINICAL_SCENARIOS[idx].initialVitals, rr: nextVent.rate, tof: 100 });
     setPhysiologyTargets({ ...CLINICAL_SCENARIOS[idx].initialVitals, rr: nextVent.rate, tof: 100 });
     setBloodGasSamples([]);
@@ -319,7 +317,7 @@ export function useAcilSim({ isActive, audioMuted }) {
     const sample = {
       time: formatTime(elapsedTime),
       number: bloodGasSamples.length + 1,
-      items: createSimulatedBloodGas(clinicalContext, currentScenario, vitals, simulatedRbcUnits),
+      items: createSimulatedBloodGas(clinicalContext, currentScenario, vitals, simulatedRbcUnits, getAcilHb(acilPhysioRef.current)),
     };
     setBloodGasSamples((previous) => [...previous, sample]);
     addLog(`Kan gazı simülasyon örneği #${sample.number} alındı; sonuçlar güncel monitör ve müdahale eğilimlerine göre oluşturuldu.`, 'info');
@@ -360,22 +358,24 @@ export function useAcilSim({ isActive, audioMuted }) {
     const cumNow = cumPrior + (doseBand ? doseBand.ratio : 0);
     if (chosenDrug && doseBand) cumDoseRef.current[chosenDrug.id] = cumNow;
 
+    const acilEngine = ensureAcil();
     if (matchedReq) {
       newApplied.push(matchedReq);
-      if (matchedReq.impact && type !== 'drug') {
-        const effectScale = 1;
-        if (matchedReq.impact.hr) newTargets.hr = Math.max(30, Math.min(185, newTargets.hr + matchedReq.impact.hr * effectScale));
-        if (matchedReq.impact.bpSys) newTargets.bpSys = Math.max(35, Math.min(220, newTargets.bpSys + matchedReq.impact.bpSys * effectScale));
-        if (matchedReq.impact.bpDia) newTargets.bpDia = Math.max(20, Math.min(130, newTargets.bpDia + matchedReq.impact.bpDia * effectScale));
-        if (matchedReq.impact.spo2) newTargets.spo2 = Math.min(100, Math.max(40, newTargets.spo2 + matchedReq.impact.spo2 * effectScale));
-        if (matchedReq.impact.etco2) newTargets.etco2 = Math.max(10, Math.min(95, newTargets.etco2 + matchedReq.impact.etco2 * effectScale));
-        if (matchedReq.impact.ppeak) newTargets.ppeak = Math.max(5, Math.min(60, newTargets.ppeak + matchedReq.impact.ppeak * effectScale));
-        if (matchedReq.impact.temp) newTargets.temp = Number(Math.max(30, Math.min(43, newTargets.temp + matchedReq.impact.temp * effectScale)).toFixed(1));
+      relieveAcilPathology(acilEngine, matchedReq.id);
+      if (matchedReq.impact) {
+        if (matchedReq.impact.hr) newTargets.hr = Math.max(30, Math.min(185, newTargets.hr + matchedReq.impact.hr));
+        if (matchedReq.impact.bpSys) newTargets.bpSys = Math.max(35, Math.min(220, newTargets.bpSys + matchedReq.impact.bpSys));
+        if (matchedReq.impact.bpDia) newTargets.bpDia = Math.max(20, Math.min(130, newTargets.bpDia + matchedReq.impact.bpDia));
+        if (matchedReq.impact.spo2) newTargets.spo2 = Math.min(100, Math.max(40, newTargets.spo2 + matchedReq.impact.spo2));
+        if (matchedReq.impact.etco2) newTargets.etco2 = Math.max(10, Math.min(95, newTargets.etco2 + matchedReq.impact.etco2));
+        if (matchedReq.impact.ppeak) newTargets.ppeak = Math.max(5, Math.min(60, newTargets.ppeak + matchedReq.impact.ppeak));
+        if (matchedReq.impact.temp) newTargets.temp = Number(Math.max(30, Math.min(43, newTargets.temp + matchedReq.impact.temp)).toFixed(1));
       }
     }
 
-    const engineHandled = chosenDrug ? acilGive(ensureAcil(), chosenDrug, numericDose, effectiveUnit, currentScenario.patient.weight) : false;
-    if (chosenDrug && SIMULATED_DRUG_EFFECTS[chosenDrug.id]) {
+    const engineHandled = chosenDrug ? acilGive(acilEngine, chosenDrug, numericDose, effectiveUnit, currentScenario.patient.weight) : false;
+    const hasSimFallback = !!(chosenDrug && SIMULATED_DRUG_EFFECTS[chosenDrug.id]);
+    if (hasSimFallback) {
       const effect = SIMULATED_DRUG_EFFECTS[chosenDrug.id];
       const ratio = doseBand?.ratio ?? 0.35;
       const profile = getPharmacologyProfile(chosenDrug.id);
@@ -384,9 +384,10 @@ export function useAcilSim({ isActive, audioMuted }) {
       const mechanistic = ['hypnotic', 'opioid', 'sedative', 'volatile', 'dissociative', 'neuromuscular', 'reversal'].includes(profile.group)
         || /atropine|atropin|glycopyrrolate|glikopirolat|fenilefrin|phenylephrine|efedrin|ephedrine|adrenalin|epinephrine|noradrenalin|norepinephrine|vasopressin|esmolol|metoprolol|labetalol|salbutamol|albuterol|ringer|plasmalyte|albumin/i.test(chosenDrug.id);
       if (!mechanistic && !engineHandled) ['hr', 'bpSys', 'bpDia', 'spo2', 'etco2', 'ppeak', 'temp', 'bis'].forEach((key) => { if (Number.isFinite(effect[key])) values[key] = effect[key]; });
-      if (!engineHandled && matchedReq?.impact) Object.entries(matchedReq.impact).forEach(([key, value]) => { if (Number.isFinite(value)) values[key] = (values[key] || 0) + value; });
       drugEffectEventsRef.current.push({ id: `${chosenDrug.id}-${drugEffectEventsRef.current.length}-${simulationTimeRef.current}`, drugId: chosenDrug.id, name: chosenDrug.name, group: profile.group, startedAt: simulationTimeRef.current, profile, values, scale: doseScale * repeatFactor, previousEnvelope: 0, mechanistic: mechanistic && !engineHandled });
       addLog(`${chosenDrug.name} uygulandı. Bilinç, dolaşım ve ventilasyon yanıtını monitörden izle.`, 'warning');
+    } else if (engineHandled && chosenDrug) {
+      addLog(`${chosenDrug.name} uygulandı. Fizyoloji motoru yanıtını monitörden izle.`, 'info');
     }
 
     if (chosenDrug && interactionFactor(drugEffectEventsRef.current.map((event) => event.profile.group)) > 1) {
@@ -426,8 +427,18 @@ export function useAcilSim({ isActive, audioMuted }) {
     }
 
     if (chosenDrug) {
+      const drugIssues = assessAcilDrug(acilEngine, chosenDrug.name, currentScenario.patient.age);
+      if (drugIssues.length > 0) {
+        drugIssues.forEach((issue) => {
+          const penalty = issue.level === 'contra' ? 25 : 5;
+          riskPenalty = Math.max(riskPenalty, penalty);
+          riskReason = riskReason && issue.level !== 'contra' ? riskReason : issue.text;
+          addLog(`${issue.level === 'contra' ? 'KONTRENDİKASYON / RİSK' : 'KLİNİK UYARI'}: ${issue.text}${issue.teach ? ` (${issue.teach})` : ''}`, 'warning');
+        });
+      }
+      const hasAllergyIssue = drugIssues.some((issue) => issue.level === 'contra' || /allergy|alerji/i.test(issue.code || ''));
       const drugWord = normalizeClinicalText(chosenDrug.name.split(' ')[0]);
-      if (drugWord.length > 3 && normalizeClinicalText(clinicalContext?.allergies || '').includes(drugWord)) {
+      if (!hasAllergyIssue && drugWord.length > 3 && normalizeClinicalText(clinicalContext?.allergies || '').includes(drugWord)) {
         riskPenalty = Math.max(riskPenalty, 25);
         riskReason = 'Hastanın kayıtlı alerjisiyle çakışan ilaç seçildi.';
         addLog(`ALERJİ UYARISI: ${chosenDrug.name} hastanın alerji kaydıyla çakışıyor.`, 'warning');
@@ -453,6 +464,7 @@ export function useAcilSim({ isActive, audioMuted }) {
       },
     ]);
 
+    appliedInterventionsRef.current = newApplied;
     setPhysiologyTargets(newTargets);
     setAppliedInterventions(newApplied);
 
@@ -467,6 +479,10 @@ export function useAcilSim({ isActive, audioMuted }) {
           : 'Adım simülasyona kaydedildi; bu adım için otomatik vital değişimi tanımlı değil. Ölçümleri yeniden değerlendirin.',
         'info',
       );
+    } else if (engineHandled) {
+      addLog('Bu giriş senaryonun zorunlu adımları arasında değil; ancak fizyolojik etkisi simülatör monitörüne uygulanıyor.', 'info');
+    } else if (hasSimFallback) {
+      addLog('Bu giriş senaryonun zorunlu adımları arasında değil; ancak basitleştirilmiş eğitim etkisi simülatöre uygulanıyor.', 'info');
     } else {
       addLog('Bu giriş senaryonun kayıtlı bir adımıyla eşleşmedi; simülasyon fizyolojisine etkisi uygulanmadı.', 'warning');
     }
@@ -526,11 +542,11 @@ export function useAcilSim({ isActive, audioMuted }) {
   const riskPenaltyTotal = Math.min(60, rawActionLog.reduce((total, action) => total + (action.riskPenalty || 0), 0));
   const finalScore = Math.max(0, Math.min(100, actionPoints + speedScore - riskPenaltyTotal));
 
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
+  /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     if (!scenarioStarted) {
       recordedRunRef.current = false; chimedRef.current = false; cumDoseRef.current = {};
-      drugEffectEventsRef.current = []; mechanismOffsetsRef.current = {}; setDrugEffectSnapshot([]);
+      drugEffectEventsRef.current = []; mechanismOffsetsRef.current = {};
       return;
     }
     if (!scenarioFinished || recordedRunRef.current) return;
@@ -542,7 +558,7 @@ export function useAcilSim({ isActive, audioMuted }) {
       missed: currentScenario.requiredActions.filter((a) => !a.optional && !doneIds.has(a.id)).map((a) => a.label),
     });
   }, [scenarioFinished, scenarioStarted]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   const offlineDebrief = buildOfflineDebrief({
     scenario: currentScenario, clinicalContext,
@@ -657,9 +673,9 @@ export function useAcilSim({ isActive, audioMuted }) {
   };
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setVentPreview(previewAcilVentilation(acilPhysioRef.current, ventSettings)));
-    return () => cancelAnimationFrame(frame);
-  }, [ventSettings, ventMech]);
+    const preview = previewAcilVentilation(acilPhysioRef.current, ventSettings);
+    if (preview) setVentPreview(preview);
+  }, [ventSettings]);
   const recruitVent = (seconds) => { if (acilPhysioRef.current) startRecruitment(acilPhysioRef.current.sim, seconds); };
 
   return {
@@ -667,7 +683,7 @@ export function useAcilSim({ isActive, audioMuted }) {
     currentScenarioIndex, currentScenario, filteredScenarios, clinicalContext,
     scenarioSearchQuery, setScenarioSearchQuery,
     scenarioStarted, scenarioFinished, vitals, ventMech: ventPreview ? { ...ventMech, ...ventPreview } : ventMech, ventSettings, setVentSettings,
-    ventSettingsOpen, setVentSettingsOpen, acuteRespiratoryState,
+    ventSettingsOpen, setVentSettingsOpen,
     bloodGasSamples, displayedBloodGas, latestBloodGasSample, simulatedRbcUnits,
     upperQuickActionsOpen, setUpperQuickActionsOpen, lowerQuickActionsOpen, setLowerQuickActionsOpen,
     appliedInterventions, rawActionLog, logMessages, elapsedTime,
