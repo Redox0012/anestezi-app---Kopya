@@ -1,9 +1,7 @@
 // Acil simülasyonu için fizyolojik "ilaç ve ventilatör katmanı".
 // Senaryonun yazılı patolojisi (hedef vitaller) aynen korunur; ilaçların ve ventilatör ayarlarının etkisi
 // fizyoloji motorundan hesaplanır ve senaryo hedeflerine fark (ofset) olarak eklenir.
-import { createPhysio, step, giveDrug, giveFluid, setInputs, snapshot, setVolatile, solveExtraShunt, previewVentilation } from './engines/physio/engine.js';
-import { resolveDrug } from './engines/physio/drugs.js';
-import { ventilatorInputs } from './engines/physio/ventilatorInputs.js';
+import { createPhysio, step, giveDrug, giveFluid, setInputs, snapshot, setVolatile, solveExtraShunt, previewVentilation, resolveDrug, ventilatorInputs } from './engines/physio/index.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const FLUID = /ringer|plasmalyte|salin|nacl|kristaloid|izotonik/i;
