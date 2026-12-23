@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createPhysio, step as stepPhysio, snapshot, giveDrug, giveFluid, giveSpinal, setVolatile, setInputs,
-  setStimulus, setAlveolarOxygen, triggerReaction, triggerMH,
+  setStimulus, setAlveolarOxygen, triggerReaction, triggerMH, previewVentilation,
 } from './engines/physio/engine.js';
 import { assessDrug, parseTags } from './engines/physio/risk.js';
-import { resolveDrug } from './engines/physio/drugs.js';
+import { medicationInput } from './engines/physio/medicationInput.js';
+import { ventilatorInputs } from './engines/physio/ventilatorInputs.js';
+export { infusionMgPerMin } from './engines/physio/medicationInput.js';
 
 const useLatest = (value) => {
   const ref = useRef(value);
@@ -32,82 +34,40 @@ function buildSim(patient, profile, hemoglobin, interview) {
   return sim;
 }
 
-const isInfusionUnit = (unit) => /\/(dk|sa)$/.test(unit || '');
-function toMg(row, wt) {
-  const dose = Number(row.dose);
-  switch (row.unit) {
-    case 'mg': return dose;
-    case 'g': return dose * 1000;
-    case 'mcg': return dose / 1000;
-    case 'mg/kg': return dose * wt;
-    case 'mcg/kg': return (dose * wt) / 1000;
-    default: return dose;
-  }
-}
-export function infusionMgPerMin(row, wt) {
-  const dose = Number(row.dose);
-  if (!(dose > 0)) return 0;
-  switch (row.unit) {
-    case 'mcg/kg/dk': return (dose * wt) / 1000;
-    case 'mcg/kg/sa': return (dose * wt) / 1000 / 60;
-    case 'mg/kg/dk': return dose * wt;
-    case 'mg/kg/sa': return (dose * wt) / 60;
-    case 'mg/dk': return dose;
-    case 'mg/sa': return dose / 60;
-    case 'mcg/dk': return dose / 1000;
-    case 'mcg/sa': return dose / 1000 / 60;
-    default: return (dose * wt) / 1000;
-  }
-}
-
 export function administer(sim, row, cfg = {}) {
-  const wt = sim.p.wt;
-  const name = row.drug;
-  const key = resolveDrug(name);
-  const dose = Number(row.dose);
-  if (/Ringer|Salin|NaCl|İzotonik|Kristaloid/i.test(name)) { giveFluid(sim, dose, 'crystalloid'); return; }
-  if (!key) return;
-  if (row.unit === '%') { setVolatile(sim, key, dose); return; }
-  if (/Bupivakain/i.test(name)) {
-    const mg = toMg(row, wt);
-    if (/Spinal/.test(cfg.airway || '') && mg <= 25) { giveSpinal(sim, mg); return; }
-    const intravascular = mg / wt > 2.5;
-    giveDrug(sim, 'bupivacaine_sys', mg * (intravascular ? 0.7 : 0.3), { sec: intravascular ? 120 : 900 });
-    return;
+  const input = medicationInput(row, sim.p.wt);
+  if (!input.valid) return false;
+  if (input.kind === 'fluid') { giveFluid(sim, input.value, 'crystalloid'); return true; }
+  if (input.kind === 'record-only') return true;
+  if (input.kind === 'volatile') { setVolatile(sim, input.key, input.value); return true; }
+  if (input.kind === 'infusion') { giveDrug(sim, input.key, 0, { infusion: true, rateMgPerMin: input.value }); return true; }
+  if (input.key === 'bupivacaine_sys') {
+    if (/Spinal/.test(cfg.airway || '') && input.value <= 25) { giveSpinal(sim, input.value); return true; }
+    const intravascular = input.value / sim.p.wt > 2.5;
+    giveDrug(sim, input.key, input.value * (intravascular ? 0.7 : 0.3), { sec: intravascular ? 120 : 900 });
+    return true;
   }
-  if (/Lidokain/i.test(name)) {
-    if (isInfusionUnit(row.unit)) giveDrug(sim, 'lidocaine_sys', 0, { infusion: true, rateMgPerMin: infusionMgPerMin(row, wt) });
-    else giveDrug(sim, 'lidocaine_sys', toMg(row, wt), { sec: 60 });
-    return;
-  }
-  if (isInfusionUnit(row.unit)) { giveDrug(sim, key, 0, { infusion: true, rateMgPerMin: infusionMgPerMin(row, wt) }); return; }
-  const mg = toMg(row, wt) * (key === 'salbutamol' ? 0.12 : 1); // inhaler: sistemik emilim küçük
-  giveDrug(sim, key, mg, key === 'salbutamol' ? { sec: 300 } : undefined);
+  if (input.key === 'lidocaine_sys') { giveDrug(sim, input.key, input.value, { sec: 60 }); return true; }
+  giveDrug(sim, input.key, input.value * (input.key === 'salbutamol' ? 0.12 : 1), input.key === 'salbutamol' ? { sec: 300 } : undefined);
+  return true;
 }
 
-function injectNew(sim, cfg) {
-  (cfg.medications || []).forEach((row, index) => {
-    if (!row.confirmed || !row.drug || !(Number(row.dose) > 0)) return;
-    const id = `${index}|${row.drug}|${row.dose}|${row.unit}|${row.appliedAt ?? ''}`;
-    if (sim.extra.given.has(id)) return;
-    sim.extra.given.add(id);
-    administer(sim, row, cfg);
-    const issues = assessDrug(sim.extra.tags, row.drug, { age: sim.p.age, technique: /Spinal/.test(cfg.airway) ? 'spinal' : '' });
-    issues.forEach((issue) => {
-      sim.extra.safety.push({ drug: row.drug, level: issue.level, code: issue.code, text: issue.text, teach: issue.teach, reacted: Boolean(issue.reaction), at: sim.t });
-      if (issue.reaction) sim.extra.pending.push({ at: sim.t + issue.reaction.delaySec, reaction: issue.reaction });
-    });
+export function applyRecordedMedication(sim, row, cfg) {
+  if (!row.applicationId || sim.extra.given.has(row.applicationId)) return false;
+  if (!administer(sim, row, cfg)) return false;
+  sim.extra.given.add(row.applicationId);
+  const issues = assessDrug(sim.extra.tags, row.drug, { age: sim.p.age, technique: /Spinal/.test(cfg.airway) ? 'spinal' : '' });
+  issues.forEach((issue) => {
+    sim.extra.safety.push({ drug: row.drug, level: issue.level, code: issue.code, text: issue.text, teach: issue.teach, reacted: Boolean(issue.reaction), at: sim.t });
+    if (issue.reaction) sim.extra.pending.push({ at: sim.t + issue.reaction.delaySec, reaction: issue.reaction });
   });
+  return true;
 }
 
 function applyContext(sim, c) {
   const device = c.airway === 'ETT' || c.airway === 'LMA' ? c.airway : 'none';
-  const vs = c.ventSettings;
-  const peep = Number(vs.peep) || 0;
   setInputs(sim, {
-    mode: device === 'none' ? 'SPONT' : vs.mode, rate: Number(vs.rate) || 12, vt: Number(vs.vt) || 450,
-    peep: device === 'none' ? 0 : peep, fio2: device === 'none' ? 0.35 : (Number(vs.fio2) || 50) / 100,
-    pInsp: Math.max(0, (Number(vs.inspiratoryPressure) || 15) - peep), device, ie: Number(vs.ie) || 2,
+    ...ventilatorInputs(c.ventSettings, device),
     posFactor: /trendelenburg|prone|yüzüstü|litotomi/i.test(c.position || c.patient.position || '') ? 0.9 : 1,
     pneumo: /laparoskop|pneumoperitoneum/i.test(c.patient.operation || '') && c.step === 'maintenance',
     warming: /^Evet/.test(c.warm || ''), fluidMlH: Number(c.fluidRate) || 0,
@@ -172,7 +132,6 @@ export function useIdamePhysio(cfg) {
     if (!running) return undefined;
     const id = setInterval(() => {
       const c = latest.current;
-      injectNew(sim, c);
       applyContext(sim, c);
       const snap = stepPhysio(sim, c.speed || 1);
       setLive({ id: sim.id, snap, safety: [...sim.extra.safety], findings: describeFindings(snap) });
@@ -186,11 +145,20 @@ export function useIdamePhysio(cfg) {
     hr: Math.round(s.hr), systolic: Math.round(s.sbp), diastolic: Math.round(s.dbp),
     spo2: Math.round(s.spo2), etco2: Math.round(s.etco2), temp: Math.round(s.temp * 10) / 10,
   };
-  const peepTotal = (Number(cfg.ventSettings?.peep) || 0) + s.peepi;
+  const mechanics = previewVentilation(sim, ventilatorInputs(cfg.ventSettings, cfg.airway));
+  const peepTotal = (cfg.airway === 'ETT' || cfg.airway === 'LMA' ? Number(cfg.ventSettings?.peep) || 0 : 0) + mechanics.peepi;
   const respiratoryState = {
-    rate: Math.max(0, Math.round(s.rr)), tidalVolume: Math.round(s.vt), minuteVentilation: s.mv,
-    peakPressure: s.ppeak, plateauPressure: s.pplat, autoPeep: s.peepi, drivingPressure: Math.max(0, s.pplat - peepTotal),
-    compliance: s.mech?.C, resistance: s.mech?.R, tau: s.mech?.tau, pmean: s.pmean, recruit: s.recruit, spo2: s.spo2, etco2: s.etco2,
+    rate: Math.max(0, Math.round(mechanics.rr)), tidalVolume: Math.round(mechanics.vt), minuteVentilation: mechanics.mv,
+    peakPressure: mechanics.ppeak, plateauPressure: mechanics.pplat, autoPeep: mechanics.peepi, drivingPressure: Math.max(0, mechanics.pplat - peepTotal),
+    compliance: mechanics.mech.C, resistance: mechanics.mech.R, tau: mechanics.mech.tau, pmean: mechanics.pmean, recruit: s.recruit, spo2: s.spo2, etco2: s.etco2,
   };
-  return { snap: s, vitals, respiratoryState, safety: current.safety, findings: current.findings, sim };
+  const applyMedication = (row) => {
+    const applied = applyRecordedMedication(sim, row, cfg);
+    if (applied) {
+      const snap = snapshot(sim);
+      setLive({ id: sim.id, snap, safety: [...sim.extra.safety], findings: describeFindings(snap) });
+    }
+    return applied;
+  };
+  return { snap: s, vitals, respiratoryState, safety: current.safety, findings: current.findings, sim, applyMedication };
 }
