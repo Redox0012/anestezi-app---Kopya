@@ -1,11 +1,12 @@
 // Hasta-ilaç uygunluğu: alerjiler, kontrendikasyonlar ve bunların tetikleyeceği reaksiyonlar.
 // Her kural "eğitimsel gerekçe" (teach) taşır; yumurta-propofol gibi tartışmalı konularda kanıt düzeyi açıkça belirtilir.
 import { resolveDrug } from './drugs.js';
+import { withoutNegatedConditions } from '../../utils/clinicalText.js';
 
 const T = (re, text) => re.test(text || '');
 
 export function parseTags(raw = {}) {
-  const text = `${raw.allergy || ''} ${raw.history || ''} ${raw.medications || ''} ${raw.comorbidities || ''} ${raw.family || ''}`;
+  const text = withoutNegatedConditions(`${raw.allergy || ''} ${raw.history || ''} ${raw.medications || ''} ${raw.comorbidities || ''} ${raw.family || ''}`);
   const allergyOnly = `${raw.allergy || ''} ${raw.allergies || ''}`;
   const noAllergy = /bilinen (ilaç )?alerji(si)? yok/i.test(allergyOnly) && !/(şüphe|öykü|reaksiyon|yumurta|soya|fıstık|penisilin|lateks)/i.test(allergyOnly.replace(/bilinen (ilaç )?alerji(si)? yok/i, ''));
   const A = noAllergy ? '' : allergyOnly;
@@ -36,11 +37,8 @@ export function assessDrug(tags = {}, drugName = '', ctx = {}) {
   const age = ctx.age ?? 35;
   if (key === 'propofol' && (tags.egg || tags.soy || tags.peanut)) {
     const which = tags.peanut || tags.soy ? 'soya/yer fıstığı' : 'yumurta';
-    out.push(rx('contra', 'propofol-allergy', `Propofol emülsiyonu yumurta lesitini ve soya yağı içerir; hastada ${which} alerjisi öyküsü var.`, {
-      reaction: { kind: 'anaphylaxis', severity: tags.peanut || tags.soy ? 0.92 : 0.8, delaySec: 25 },
-      teach: tags.egg && !tags.soy && !tags.peanut
-        ? 'Ürün prospektüsü yumurta/soya/yer fıstığı aşırı duyarlılığında propofolü kontrendike sayar; bu simülasyon etiketi esas alır. Güncel kılavuzlar ise yumurta akı alerjisini (alerjen yumurta akı proteinleridir; propofolde sarı lesitini vardır) tek başına mutlak kontrendikasyon saymaz. Gerçek hayatta risk-yarar değerlendirmesi yapılır; emin değilsen etomidat, ketamin veya tiyopental gibi alternatifler tercih edilir.'
-        : 'Soya ve yer fıstığı alerjisinde propofol kullanımı ürün bilgisinde kontrendikedir. Etomidat veya ketamin gibi alternatifleri düşün.',
+    out.push(rx('caution', 'propofol-food-allergy', `Öyküde ${which} alerjisi var. Reaksiyonun türünü ve kullanılan ürünün bilgisini doğrula.`, {
+      teach: 'Gıda alerjisi tek başına propofol anafilaksisini kesinleştirmez. Uzmanlık rehberi ile ürün bilgisi farklılıkları değerlendirilmelidir. Bu kayıt otomatik reaksiyon başlatmaz. Kaynaklar: AAAAI 2020 ilaç aşırı duyarlılığı rehberi ve ilgili ürün bilgisi.',
     }));
   }
   if (['rocuronium', 'vecuronium', 'atracurium', 'cisatracurium', 'succinylcholine'].includes(key) && tags.nmbAllergy) {
