@@ -8,6 +8,8 @@ const H = 0.5; // alt adım (sn)
 // Eğitim simülasyonunda ventilasyon ayarı değişikliklerinin gaz değişimine yansımasını
 // daha akıcı kılmak için CO₂/O₂ kompartıman güncellemesi sınırlı ölçüde hızlandırılır.
 const GAS_EXCHANGE_RESPONSE = 1.35;
+// Display averaging is separate from gas exchange and recruitment dynamics.
+const SPO2_DISPLAY_TAU_SECONDS = 4;
 const PB = 760;
 const SUG_RATIO = { rocuronium: 3.58, vecuronium: 3.9 };
 const HYPNOTIC_STIM = { none: 0, laryngoscopy: 1.3, incision: 1.0, surgery: 0.95, closure: 0.6, extubation: 1.0 };
@@ -256,6 +258,28 @@ function mechanics(s, o, inp, driveVE, vdTot, block) {
   return { rr, vt: Math.max(0, vt), ppeak: Math.max(0, ppeak), pplat: Math.max(0, pplat), peepi, C, R, tau, ti, ie: inp.ie || 2, obstruct, vdA, controlled, supported, effort };
 }
 
+function respiratoryDrive(s) {
+  const p = s.p; const r = s.resp;
+  const pco2 = r.P1;
+  const paO2prev = r.pao2;
+  const hypoxicDrive = 1 + clamp((65 - paO2prev) / 30, 0, 1.5) * (1 - 0.8 * s.vdTot);
+  const vdF = 1 - s.vdTot;
+  const slope = 0.39 * r.ve0 * p.var.resp;
+  const driveVE = Math.max(0, (r.ve0 * (vdF ** 2) + slope * (vdF ** 2) * (pco2 - 40))) * hypoxicDrive * (1 - 0.15 * (p.age > 70 ? 1 : 0));
+  return driveVE;
+}
+
+// Calculate breath mechanics from current settings without advancing patient time.
+// Gas exchange and monitor values continue to evolve through step().
+export function previewVentilation(s, patch = {}) {
+  const preview = { ...s, resp: { ...s.resp }, inputs: { ...s.inputs, ...patch } };
+  const m = mechanics(preview, s.fx, preview.inputs, respiratoryDrive(preview), s.vdTot, s.nmbBlock);
+  return {
+    rr: m.rr, vt: m.vt, mv: m.rr * m.vt / 1000, ppeak: m.ppeak, pplat: m.pplat,
+    peepi: m.peepi, pmean: preview.resp.pmean, mech: m, recruit: s.recruit,
+  };
+}
+
 export function step(s, dtSec) {
   let left = dtSec;
   while (left > 1e-6) { const h = Math.min(H, left); sub(s, h); left -= h; }
@@ -344,12 +368,7 @@ function sub(s, h) {
   if (s.t < (inp.recruitUntil || 0)) s.recruit = Math.min(1, s.recruit + h / 25);
   else s.recruit *= Math.exp(-h / (inp.peep >= 8 ? 3600 : inp.peep >= 5 ? 1500 : 420));
   // ---- ventilasyon
-  const pco2 = r.P1;
-  const paO2prev = r.pao2;
-  const hypoxicDrive = 1 + clamp((65 - paO2prev) / 30, 0, 1.5) * (1 - 0.8 * s.vdTot);
-  const vdF = 1 - s.vdTot;
-  const slope = 0.39 * r.ve0 * p.var.resp;
-  const driveVE = Math.max(0, (r.ve0 * (vdF ** 2) + slope * (vdF ** 2) * (pco2 - 40))) * hypoxicDrive * (1 - 0.15 * (p.age > 70 ? 1 : 0));
+  const driveVE = respiratoryDrive(s);
   const m = mechanics(s, o, inp, driveVE, s.vdTot, block);
   s.mech = m;
   // alveoler dead space (düşük debi / PEEP / KOAH)
@@ -379,7 +398,7 @@ function sub(s, h) {
   const paO2 = po2FromContent(Math.max(0.5, ca), p.hb);
   r.pao2 = paO2;
   r.sa = o2sat(paO2);
-  r.spo2 += (r.sa - r.spo2) * (1 - Math.exp(-h / 9));
+  r.spo2 += (r.sa - r.spo2) * (1 - Math.exp(-h / SPO2_DISPLAY_TAU_SECONDS));
   // ---- EtCO2 ve monitör değerleri
   r.fads = fads;
   r.etco2 = m.rr > 0 && m.vt > vdTotMl * 0.6 ? r.P1 * (1 - fads) : r.etco2 * Math.exp(-h / 16);
