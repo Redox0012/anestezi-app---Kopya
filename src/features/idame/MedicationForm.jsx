@@ -4,7 +4,7 @@ import { DRUG_REF, evaluateDose, medicationDoseUnit } from '../../DrugKnowledge.
 import { applyClick } from '../../monitorSound.js';
 import { parseLocalizedNumber } from '../../utils/numberInput.js';
 import { MEDICATION_PHASES } from './constants.js';
-import { medicationInput, newAdministrationId } from '../../engines/physio/medicationInput.js';
+import { medicationInput, newAdministrationId } from '../../engines/physio/index.js';
 
 const UNIT_OPTIONS = ['mg', 'g', 'mcg', 'mg/kg', 'mcg/kg', 'mcg/kg/dk', 'mcg/kg/sa', 'mg/kg/sa', 'mg/sa', 'mg/dk', 'mL', 'mL/kg', 'mEq', '%'];
 
