@@ -1,0 +1,35 @@
+.ev-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 0.8rem; background: rgba(35, 20, 70, 0.6); backdrop-filter: blur(6px); animation: fade-in-ev 240ms both; overflow-y: auto; }
+@keyframes fade-in-ev { from { opacity: 0; } }
+.ev-panel { position: relative; width: min(52rem, 100%); max-height: 96vh; overflow-y: auto; border-radius: 1.4rem; padding: 0.9rem; background: linear-gradient(160deg, #fffdf0, #f4edff 60%, #fff4bd); border: 2px solid #c4b5fd; box-shadow: 0 30px 80px rgba(76, 29, 149, 0.45); animation: ev-pop 360ms cubic-bezier(.2, 1.2, .3, 1) both; color: #2a2547; display: grid; gap: 0.7rem; }
+@keyframes ev-pop { from { opacity: 0; transform: translateY(18px) scale(0.94); } }
+.ev-panel.running { animation: ev-pop 360ms both, ev-alert 1.4s ease-in-out infinite 360ms; }
+@keyframes ev-alert { 50% { box-shadow: 0 30px 80px rgba(76, 29, 149, 0.45), 0 0 0 6px rgba(244, 63, 94, 0.28); } }
+.ev-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.ev-title { display: flex; align-items: center; gap: 0.6rem; } .ev-title small { color: #b91c1c; font-weight: 900; letter-spacing: 0.1em; font-size: 0.62rem; } .ev-title h3 { margin: 0; font-size: 1.15rem; font-weight: 900; color: #2a2547; }
+.ev-siren { color: #e11d48; animation: ev-shake 0.6s ease-in-out infinite; }
+@keyframes ev-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+.ev-head-right { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.ev-timer { position: relative; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.7rem; border-radius: 999px; background: #fff; border: 1px solid #d5c8f3; font: 800 0.75rem/1 ui-monospace, monospace; overflow: hidden; color: #2a2547; }
+.ev-timer i { position: absolute; left: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #8b5cf6, #e11d48); transition: width 1s linear; }
+.ev-expert { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.7rem; border-radius: 0.8rem; border: 1px solid #e6cf62; background: #fff3b0; color: #5e4400; font-weight: 800; font-size: 0.72rem; cursor: pointer; transition: transform 140ms, background 140ms; } .ev-expert:hover:not(:disabled) { background: #ffe97a; transform: translateY(-1px); } .ev-expert:disabled { opacity: 0.5; cursor: not-allowed; } .ev-expert b { color: #b91c1c; }
+.ev-body { display: grid; gap: 0.7rem; grid-template-columns: 1fr 1.25fr; } @media (max-width: 720px) { .ev-body { grid-template-columns: 1fr; } }
+.ev-card { background: #fff; border: 1px solid #e3d9f7; border-radius: 1rem; padding: 0.75rem; box-shadow: 0 8px 20px rgba(109, 40, 217, 0.08); }
+.ev-card h4 { display: flex; align-items: center; gap: 0.35rem; margin: 0 0 0.4rem; font-size: 0.78rem; font-weight: 900; color: #4c1d95; } .ev-card h4 small { color: #625c8a; font-weight: 600; }
+.ev-story p { margin: 0 0 0.5rem; font-size: 0.8rem; line-height: 1.5; color: #2a2547; }
+.ev-cues { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; } .ev-cues span { padding: 0.2rem 0.55rem; border-radius: 999px; background: #ffe8ea; border: 1px solid #fda4af; color: #881337; font-size: 0.68rem; font-weight: 700; }
+.ev-hint { display: flex; gap: 0.4rem; padding: 0.5rem 0.6rem; border-radius: 0.7rem; background: #fff3b0; border: 1px solid #ebd35e; color: #5e4400 !important; animation: fade-up 280ms both; }
+.ev-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.ev-steps li { display: flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.55rem; border-radius: 0.65rem; background: #f6f0ff; border: 1px solid #d9cdf5; font-size: 0.75rem; font-weight: 700; color: #4c1d95; transition: all 240ms; }
+.ev-steps li span { display: grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #ddd0ff; font-size: 0.65rem; }
+.ev-steps li.is-done { background: #eefbe9; border-color: #86efac; color: #14532d; } .ev-steps li.is-done svg { color: #16a34a; }
+.ev-input { width: 100%; min-width: 0; padding: 0.4rem 0.6rem; border-radius: 0.7rem; border: 1px solid #d5c8f3; background: #fff; color: #2a2547; font-size: 0.76rem; } .ev-input:focus { outline: none; border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2); }
+.ev-drug { display: grid; grid-template-columns: 1.6fr 0.8fr 0.8fr auto; gap: 0.35rem; } @media (max-width: 560px) { .ev-drug { grid-template-columns: 1fr 1fr; } }
+.ev-apply { padding: 0.4rem 0.9rem; border-radius: 0.7rem; border: 0; background: linear-gradient(110deg, #8b5cf6, #7c3aed); color: #fff; font-weight: 800; font-size: 0.76rem; cursor: pointer; transition: transform 140ms; } .ev-apply:hover:not(:disabled) { transform: translateY(-1px); } .ev-apply:disabled { opacity: 0.5; }
+.ev-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; } .ev-actions em { font-size: 0.72rem; color: #625c8a; }
+.ev-actions button { padding: 0.35rem 0.6rem; border-radius: 0.7rem; border: 1px solid #e6cf62; background: #fff8cc; color: #5e4400; font-size: 0.72rem; font-weight: 700; cursor: pointer; transition: transform 140ms, background 140ms; } .ev-actions button:hover:not(:disabled) { background: #ffe97a; transform: translateY(-2px); } .ev-actions button:disabled { opacity: 0.5; }
+.ev-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; } .ev-log li { padding: 0.4rem 0.65rem; border-radius: 0.7rem; font-size: 0.74rem; border: 1px solid #d5c8f3; background: #fff; color: #2a2547; animation: fade-up 240ms both; }
+.ev-log li.ok { background: #eefbe9; border-color: #86efac; color: #14532d; } .ev-log li.bad { background: #ffe8ea; border-color: #fda4af; color: #881337; }
+.ev-result { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 1.4rem; backdrop-filter: blur(4px); animation: fade-in-ev 300ms both; }
+.ev-result.ok { background: rgba(236, 253, 230, 0.86); } .ev-result.timeout { background: rgba(255, 232, 234, 0.88); }
+.ev-result-box { display: grid; justify-items: center; gap: 0.3rem; text-align: center; padding: 1.4rem 2rem; animation: ev-pop 420ms cubic-bezier(.2, 1.4, .4, 1) both; } .ev-result-box h3 { margin: 0; font-size: 1.6rem; font-weight: 900; } .ev-result-box p { margin: 0; font-size: 0.85rem; }
+.ev-result.ok svg, .ev-result.ok h3 { color: #15803d; } .ev-result.timeout svg, .ev-result.timeout h3 { color: #be123c; }

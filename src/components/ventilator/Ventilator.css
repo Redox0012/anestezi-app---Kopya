@@ -1,0 +1,69 @@
+.vx-overlay { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 1rem; background: radial-gradient(1200px 600px at 50% 0%, rgba(14,116,144,.25), rgba(2,6,23,.88)); backdrop-filter: blur(6px); animation: vxFade .18s ease-out; overflow-y: auto; }
+@keyframes vxFade { from { opacity: 0; } to { opacity: 1; } }
+.vx { width: min(1240px, 100%); border-radius: 1.6rem; border: 1px solid rgba(125,211,252,.22); background: linear-gradient(160deg, rgba(15,23,42,.96), rgba(2,6,23,.98) 60%); box-shadow: 0 30px 90px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06); color: #e2e8f0; overflow: hidden; position: relative; transition: box-shadow .3s; }
+.vx.crit { box-shadow: 0 0 0 2px rgba(251,113,133,.7), 0 0 60px rgba(244,63,94,.35), 0 30px 90px rgba(0,0,0,.6); }
+.vx-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; padding: .9rem 1.25rem; border-bottom: 1px solid rgba(148,163,184,.14); background: linear-gradient(90deg, rgba(34,211,238,.10), rgba(139,92,246,.08), transparent); }
+.vx-brand { display: flex; align-items: center; gap: .65rem; color: #67e8f9; }
+.vx-brand b { display: block; font-size: 1rem; color: #f8fafc; letter-spacing: .01em; }
+.vx-brand small { display: block; font-size: .68rem; color: #94a3b8; }
+.vx-status { display: flex; align-items: center; gap: .5rem; font-size: .68rem; font-weight: 800; letter-spacing: .08em; color: #94a3b8; margin-left: auto; }
+.vx-led { width: .6rem; height: .6rem; border-radius: 50%; background: #475569; box-shadow: 0 0 0 2px rgba(71,85,105,.3); }
+.vx-led.ok { background: #34d399; box-shadow: 0 0 10px #34d399, 0 0 0 2px rgba(52,211,153,.25); animation: vxPulse 1.6s infinite; }
+@keyframes vxPulse { 50% { opacity: .55; } }
+.vx-head-actions { display: flex; align-items: center; gap: .5rem; }
+.vx-close { width: 2.2rem; height: 2.2rem; border-radius: .8rem; display: grid; place-items: center; border: 1px solid #334155; color: #cbd5e1; background: rgba(15,23,42,.7); }
+.vx-close:hover { background: rgba(244,63,94,.18); border-color: #fb7185; color: #fecdd3; }
+.vx-alarms { display: flex; flex-wrap: wrap; gap: .4rem; padding: .55rem 1.25rem; font-size: .7rem; font-weight: 800; background: rgba(2,6,23,.6); min-height: 2.2rem; align-items: center; }
+.vx-ok { color: #34d399; }
+.vx-al { display: inline-flex; align-items: center; gap: .3rem; padding: .22rem .65rem; border-radius: .6rem; background: rgba(250,204,21,.14); border: 1px solid rgba(250,204,21,.5); color: #fde047; }
+.vx-al.hi { background: rgba(244,63,94,.18); border-color: #fb7185; color: #fecdd3; }
+.vx-alarms.live .vx-al { animation: vxBlink 1s steps(2) infinite; }
+@keyframes vxBlink { 50% { opacity: .35; } }
+.vx-main { display: grid; gap: 1rem; padding: 1rem 1.25rem; grid-template-columns: 1fr; }
+@media (min-width: 1000px) { .vx-main { grid-template-columns: 210px minmax(0, 1fr); align-items: stretch; } }
+.vx-left { display: flex; flex-direction: column; align-items: center; gap: .6rem; border-radius: 1.2rem; padding: .6rem; background: radial-gradient(circle at 50% 30%, rgba(34,211,238,.10), rgba(2,6,23,.6) 70%); border: 1px solid rgba(148,163,184,.14); }
+.vx-bellows { width: 100%; max-width: 230px; height: auto; filter: drop-shadow(0 10px 24px rgba(8,145,178,.25)); }
+.vx-gasflow { stroke-dasharray: 3 7; animation: vxDash 1s linear infinite; }
+.on .vx-gasflow { animation-duration: .5s; }
+@keyframes vxDash { to { stroke-dashoffset: -20; } }
+.vx-iebox { display: grid; grid-template-columns: auto auto; gap: .15rem .7rem; font-family: ui-monospace, monospace; font-size: .65rem; color: #94a3b8; align-items: baseline; }
+.vx-iebox b { color: #f1f5f9; font-size: .95rem; }
+.vx-center { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.vx-waves { width: 100%; height: 270px; border-radius: 1rem; background: linear-gradient(180deg, #020617, #04101f); border: 1px solid rgba(34,211,238,.18); box-shadow: inset 0 0 40px rgba(2,132,199,.12); display: block; }
+.vx-readouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: .5rem; }
+.vx-read { position: relative; border-radius: .9rem; padding: .5rem .7rem .45rem; border: 1px solid rgba(148,163,184,.14); background: linear-gradient(180deg, rgba(15,23,42,.9), rgba(2,6,23,.8)); overflow: hidden; }
+.vx-read::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); box-shadow: 0 0 12px var(--c); }
+.vx-read small { display: block; font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; }
+.vx-read b { display: block; font-family: ui-monospace, monospace; font-size: 1.55rem; line-height: 1.15; color: var(--c); text-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
+.vx-read i { font-style: normal; font-size: .58rem; color: #64748b; }
+.vx-controls { padding: 1rem 1.25rem 1.25rem; border-top: 1px solid rgba(148,163,184,.14); background: linear-gradient(180deg, rgba(15,23,42,.5), rgba(2,6,23,.7)); display: flex; flex-direction: column; gap: .9rem; }
+.vx-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; max-width: 560px; }
+.vx-modes button { text-align: left; padding: .6rem .85rem; border-radius: .9rem; border: 1px solid #334155; background: rgba(15,23,42,.7); color: #94a3b8; transition: all .15s; }
+.vx-modes button b { display: block; font-size: 1rem; color: #e2e8f0; }
+.vx-modes button small { font-size: .62rem; }
+.vx-modes button:hover { border-color: #475569; }
+.vx-modes button.on { border-color: #22d3ee; background: linear-gradient(135deg, rgba(34,211,238,.2), rgba(139,92,246,.14)); color: #cffafe; box-shadow: 0 0 22px rgba(34,211,238,.18); }
+.vx-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
+.vx-param { border: 1px solid rgba(148,163,184,.16); border-radius: 1rem; padding: .6rem .75rem .55rem; background: linear-gradient(180deg, rgba(30,41,59,.55), rgba(15,23,42,.7)); }
+.vx-param.off { opacity: .45; }
+.vx-param-top { display: flex; justify-content: space-between; font-size: .62rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+.vx-param-top i { font-style: normal; color: var(--c); }
+.vx-param-mid { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .25rem; }
+.vx-param-mid output { font-family: ui-monospace, monospace; font-size: 1.9rem; font-weight: 900; color: var(--c); text-shadow: 0 0 16px color-mix(in srgb, var(--c) 40%, transparent); min-width: 4.6rem; text-align: center; }
+.vx-param-mid button { width: 2.4rem; height: 2.4rem; border-radius: .8rem; display: grid; place-items: center; border: 1px solid #334155; background: rgba(2,6,23,.7); color: #e2e8f0; touch-action: none; user-select: none; }
+.vx-param-mid button:hover:not(:disabled) { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.vx-param-mid button:active:not(:disabled) { transform: scale(.94); }
+.vx-param-mid button:disabled { opacity: .3; }
+.vx-bar { height: 4px; margin-top: .4rem; border-radius: 4px; background: rgba(51,65,85,.7); overflow: hidden; }
+.vx-bar i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 40%, transparent), var(--c)); border-radius: 4px; transition: width .15s; }
+.vx-param small { display: block; margin-top: .3rem; font-size: .6rem; color: #64748b; }
+.vx-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.vx-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem .95rem; border-radius: .9rem; font-size: .72rem; font-weight: 800; border: 1px solid #334155; color: #e2e8f0; background: rgba(15,23,42,.8); transition: all .15s; }
+.vx-btn:hover:not(:disabled) { border-color: #67e8f9; background: rgba(8,145,178,.2); }
+.vx-btn:disabled { opacity: .45; }
+.vx-btn.o2 { border-color: rgba(74,222,128,.5); color: #bbf7d0; background: rgba(22,163,74,.12); }
+.vx-btn.rec { border-color: rgba(192,132,252,.5); color: #e9d5ff; background: rgba(147,51,234,.12); }
+.vx-btn.busy { animation: vxPulse 1s infinite; }
+.vx-btn.ghost { background: transparent; }
+.vx-chip { font-size: .66rem; font-weight: 800; padding: .25rem .6rem; border-radius: 999px; border: 1px solid rgba(45,212,191,.4); color: #99f6e4; background: rgba(13,148,136,.12); }
+@media (prefers-reduced-motion: reduce) { .vx-gasflow, .vx-led.ok, .vx-btn.busy, .vx-alarms.live .vx-al { animation: none !important; } }

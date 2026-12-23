@@ -1,0 +1,408 @@
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+@theme { --font-sans: 'Inter Variable', system-ui, sans-serif; }
+
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(16, 185, 129, 0.1), transparent 34rem),
+    radial-gradient(ellipse at 88% 12%, rgba(139, 92, 246, 0.1), transparent 32rem),
+    #080d17 !important;
+}
+
+.app-shell {
+  background: transparent !important;
+}
+
+.app-header {
+  background: linear-gradient(110deg, rgba(15, 23, 42, 0.97), rgba(22, 32, 48, 0.96)) !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  box-shadow: 0 12px 36px rgba(2, 6, 23, 0.3) !important;
+}
+
+.app-nav {
+  background: rgba(8, 13, 23, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+}
+
+.app-main {
+  padding-top: 1.75rem;
+  padding-bottom: 2rem;
+}
+
+.case-panel,
+.patient-panel,
+.monitor-panel,
+.action-panel,
+.guide-calculator,
+.drug-catalog {
+  border-radius: 1.25rem !important;
+  backdrop-filter: blur(16px);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.case-panel {
+  background: linear-gradient(145deg, rgba(6, 38, 34, 0.88), rgba(10, 25, 30, 0.92)) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.22), inset 0 1px rgba(167, 243, 208, 0.06) !important;
+}
+
+.patient-panel {
+  background: linear-gradient(145deg, rgba(52, 31, 12, 0.72), rgba(24, 23, 27, 0.94)) !important;
+  border-color: rgba(251, 191, 36, 0.34) !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.22), inset 0 1px rgba(253, 230, 138, 0.06) !important;
+}
+
+.monitor-panel {
+  background: linear-gradient(145deg, rgba(8, 21, 36, 0.98), rgba(10, 17, 29, 0.98)) !important;
+  border-color: rgba(34, 211, 238, 0.34) !important;
+  box-shadow: 0 20px 48px rgba(2, 6, 23, 0.32), inset 0 1px rgba(165, 243, 252, 0.06) !important;
+}
+
+.waveform-card {
+  min-width: 0;
+  padding: 0.65rem;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 0.9rem;
+  background: linear-gradient(180deg, rgba(3, 10, 16, 0.98), rgba(8, 16, 25, 0.94));
+  box-shadow: inset 0 0 24px rgba(2, 6, 23, 0.55);
+}
+
+.waveform-ecg {
+  border-color: rgba(74, 222, 128, 0.2);
+}
+
+.waveform-capno {
+  border-color: rgba(250, 204, 21, 0.2);
+}
+
+.waveform-viewport {
+  position: relative;
+  height: 6rem;
+  overflow: hidden;
+  border-radius: 0.55rem;
+  background: rgba(2, 8, 14, 0.7);
+}
+
+.waveform-svg {
+  display: block;
+  width: 200%;
+  height: 100%;
+}
+
+.waveform-svg.is-running {
+  animation: waveform-scroll 8s linear infinite;
+}
+
+.waveform-idle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0.5rem;
+  color: rgba(203, 213, 225, 0.65);
+  background: rgba(2, 8, 14, 0.68);
+  font-size: 0.65rem;
+  text-align: center;
+}
+
+@keyframes waveform-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.action-panel {
+  background: linear-gradient(145deg, rgba(27, 22, 47, 0.9), rgba(15, 23, 42, 0.96)) !important;
+  border-color: rgba(167, 139, 250, 0.28) !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.24), inset 0 1px rgba(221, 214, 254, 0.05) !important;
+}
+
+.guide-calculator {
+  background: linear-gradient(125deg, rgba(31, 24, 55, 0.92), rgba(15, 23, 42, 0.96)) !important;
+  border-color: rgba(167, 139, 250, 0.3) !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.24), inset 0 1px rgba(221, 214, 254, 0.05) !important;
+}
+
+.drug-catalog {
+  background: linear-gradient(145deg, rgba(13, 35, 38, 0.9), rgba(15, 23, 42, 0.96)) !important;
+  border-color: rgba(45, 212, 191, 0.27) !important;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.24), inset 0 1px rgba(153, 246, 228, 0.05) !important;
+}
+
+.case-panel button,
+.app-nav button {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.case-panel button:hover,
+.app-nav button:hover {
+  transform: translateY(-1px);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.9);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .app-main {
+    padding-top: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.case-panel,
+.patient-panel,
+.monitor-panel,
+.action-panel,
+.guide-calculator,
+.drug-catalog,
+.idame-page .idame-card,
+.idame-page .idame-monitor {
+  animation: console-arrive 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.app-header {
+  position: sticky;
+  isolation: isolate;
+}
+
+.app-header::after {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.75), rgba(251, 191, 36, 0.75), transparent);
+  content: "";
+}
+
+@keyframes console-arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.scenario-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.scenario-search {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.65rem;
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  border-radius: 0.75rem;
+  background: rgba(2, 12, 18, 0.8);
+  color: #6ee7b7;
+}
+
+.scenario-search:focus-within {
+  border-color: rgba(52, 211, 153, 0.75);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+}
+
+.scenario-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #ecfdf5;
+  font: inherit;
+  font-size: 0.7rem;
+}
+
+.scenario-search input::placeholder { color: #79938c; }
+
+.scenario-random-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 0.75rem;
+  background: rgba(120, 83, 28, 0.2);
+  color: #fcd34d;
+  font-size: 0.66rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.scenario-random-button:hover { transform: translateY(-1px); border-color: rgba(251, 191, 36, 0.7); background: rgba(120, 83, 28, 0.36); }
+.scenario-empty-state { margin: 0; padding: 0.85rem; border: 1px dashed rgba(148, 163, 184, 0.25); border-radius: 0.75rem; color: #94a3b8; font-size: 0.7rem; text-align: center; }
+
+@media (max-width: 560px) {
+  .scenario-toolbar { grid-template-columns: 1fr; }
+  .scenario-random-button { justify-content: center; }
+}
+/* 2.0 polish: clearer status, motion, focus and responsive console surfaces */
+:root { --console-glow: rgba(45, 212, 191, .16); }
+body { background-attachment: fixed; }
+.app-shell { isolation: isolate; }
+.app-main { max-width: 1760px; width: 100%; margin-inline: auto; }
+.monitor-panel { box-shadow: 0 0 0 1px rgba(34,211,238,.08), 0 22px 60px rgba(2,8,23,.48), inset 0 1px rgba(255,255,255,.035) !important; }
+.patient-panel { position: relative; overflow: hidden; }
+.patient-panel::before, .case-panel::before, .action-panel::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 100% 0%, var(--console-glow), transparent 42%); opacity: .8; }
+.case-panel, .patient-panel, .monitor-panel, .action-panel, .guide-calculator, .drug-catalog { position: relative; }
+.waveform-card, .waveform-viewport { box-shadow: inset 0 0 28px rgba(2,6,23,.6), 0 0 18px rgba(34,211,238,.035); }
+button { -webkit-tap-highlight-color: transparent; }
+button:active { transform: scale(.985); }
+input, select, textarea { accent-color: #2dd4bf; }
+.idame-page .idame-card, .idame-page .idame-monitor { box-shadow: 0 18px 46px rgba(2,8,23,.28), inset 0 1px rgba(255,255,255,.025); }
+.idame-page .idame-case-button, .idame-page button { transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease; }
+.idame-page button:hover:not(:disabled) { transform: translateY(-1px); }
+.idame-page button:focus-visible { outline: 2px solid #5eead4; outline-offset: 3px; }
+@media (max-width: 760px) { .app-header { flex-wrap: wrap; gap: .6rem; } .app-nav { max-width: 100%; overflow-x: auto; } }
+
+/* ---- v2.1: animasyonlar ve ortak bileşenler ---- */
+body { font-family: var(--font-sans); background-color: #080d17; color: #f1f5f9; min-height: 100vh; }
+.custom-scrollbar::-webkit-scrollbar { width: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.3); border-radius: 9999px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.6); }
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes grow-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(24px, -18px); } }
+.fade-up { animation: fade-up 420ms cubic-bezier(.2,.8,.2,1) both; }
+.bar-grow { height: 100%; transform-origin: bottom; animation: grow-up 700ms cubic-bezier(.2,.8,.2,1) both; }
+
+.glass-card {
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 1.25rem;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(12, 18, 32, 0.92));
+  backdrop-filter: blur(16px);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.25), inset 0 1px rgba(255, 255, 255, 0.04);
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+.glass-card:hover { border-color: rgba(56, 189, 248, 0.3); }
+.stat-tile { border: 1px solid rgba(148, 163, 184, 0.15); border-radius: 1rem; background: rgba(2, 8, 14, 0.55); padding: 0.9rem; transition: transform 180ms ease, border-color 180ms ease; }
+.stat-tile:hover { transform: translateY(-3px); border-color: rgba(167, 139, 250, 0.45); }
+.btn-ghost-danger { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 0.75rem; border: 1px solid rgba(251, 113, 133, 0.35); padding: 0.4rem 0.8rem; font-size: 0.75rem; font-weight: 800; color: #fecdd3; transition: background 160ms ease, opacity 160ms ease; }
+.btn-ghost-danger:hover:not(:disabled) { background: rgba(244, 63, 94, 0.15); }
+.btn-ghost-danger:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.app-main > * { animation: fade-up 380ms cubic-bezier(.2,.8,.2,1) both; }
+.app-nav button { transition: transform 160ms ease, background 200ms ease, color 200ms ease; }
+.app-nav button:hover { transform: translateY(-1px); }
+body::before { content: ''; position: fixed; inset: -20% auto auto -10%; width: 38rem; height: 38rem; border-radius: 50%; background: radial-gradient(circle, rgba(16, 185, 129, 0.08), transparent 65%); pointer-events: none; z-index: -1; animation: drift 18s ease-in-out infinite; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@keyframes drug-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0); } 50% { box-shadow: 0 0 0 6px rgba(167, 139, 250, 0.35); } }
+.drug-highlight { border-color: #a78bfa !important; animation: drug-pulse 0.9s ease-in-out 3; }
+.drug-card { animation: fade-up 380ms cubic-bezier(.2,.8,.2,1) both; }
+
+.drug-dose-box { padding: 0.5rem; border-radius: 0.6rem; font-size: 11px; background: linear-gradient(120deg, rgba(192, 38, 211, 0.16), rgba(124, 58, 237, 0.12)); border: 1px solid rgba(232, 121, 249, 0.35); }
+.drug-card { position: relative; overflow: hidden; }
+.drug-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #8b5cf6, #e879f9, #22d3ee); opacity: 0.7; }
+.drug-card:hover { box-shadow: 0 14px 34px rgba(124, 58, 237, 0.28); }
+.drug-catalog h2 svg { color: #e879f9 !important; }
+.waveform-svg polyline, .waveform-svg path { filter: drop-shadow(0 0 4px currentColor); }
+.monitor-panel { box-shadow: 0 20px 48px rgba(2, 6, 23, 0.4), 0 0 0 1px rgba(167, 139, 250, 0.18), inset 0 1px rgba(196, 181, 253, 0.08) !important; }
+
+.end-case-btn { border: 1px solid rgba(251, 191, 36, 0.55); background: rgba(245, 158, 11, 0.14); color: #fde68a; border-radius: 0.65rem; padding: 0.25rem 0.7rem; font-size: 11px; font-weight: 800; transition: background 160ms, transform 160ms; }
+.end-case-btn:hover { background: rgba(245, 158, 11, 0.3); transform: translateY(-1px); }
+
+.drug-pick-chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; border-radius: 0.6rem; border: 1px solid rgba(232, 121, 249, 0.4); background: rgba(192, 38, 211, 0.12); padding: 0.3rem 0.6rem; font-size: 11px; font-weight: 800; color: #f5d0fe; transition: transform 140ms, background 140ms; }
+.drug-pick-chip:hover { background: rgba(192, 38, 211, 0.3); transform: translateY(-2px); }
+
+/* ---- cyan süsler ve arka plan görselleri ---- */
+.bg-decor { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.bg-decor-item { position: absolute; color: #22d3ee; opacity: 0.09; animation: decor-float 20s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.55)); }
+@keyframes decor-float { 0%, 100% { transform: translate(0, 0) rotate(-6deg); } 50% { transform: translate(14px, -26px) rotate(8deg); } }
+.bg-decor-orb { position: absolute; width: 30rem; height: 30rem; border-radius: 50%; filter: blur(10px); }
+.bg-decor-orb.a { right: -8rem; top: 10%; background: radial-gradient(circle, rgba(34, 211, 238, 0.10), transparent 65%); animation: drift 22s ease-in-out infinite; }
+.bg-decor-orb.b { left: -9rem; bottom: -6rem; background: radial-gradient(circle, rgba(34, 211, 238, 0.08), transparent 65%); animation: drift 28s ease-in-out infinite reverse; }
+.glass-card { position: relative; }
+.glass-card::before { content: ''; position: absolute; left: 1.2rem; right: 1.2rem; top: 0; height: 2px; border-radius: 999px; background: linear-gradient(90deg, transparent, #22d3ee, transparent); opacity: 0.75; animation: cyan-scan 5s ease-in-out infinite; }
+@keyframes cyan-scan { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.95; } }
+.app-header { box-shadow: 0 6px 30px rgba(34, 211, 238, 0.12); }
+.app-header::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, #22d3ee, #a78bfa, #22d3ee, transparent); background-size: 200% 100%; animation: header-shine 6s linear infinite; }
+@keyframes header-shine { to { background-position: 200% 0; } }
+.drug-ico { display: inline-block; margin-right: 0.35rem; animation: ico-bob 3s ease-in-out infinite; }
+@keyframes ico-bob { 50% { transform: translateY(-2px) scale(1.12); } }
+.drug-card:hover .drug-ico { animation-duration: 0.9s; }
+.acil-alarm-badge { padding: 0.25rem 0.6rem; border-radius: 0.6rem; background: #e11d48; color: #fff; font-size: 11px; font-weight: 900; letter-spacing: 0.08em; animation: mon-blink 0.7s infinite; } .acil-alarm-badge.warn { background: #ca8a04; }
+@keyframes mon-blink { 50% { opacity: 0.35; } }
+.acil-silence-btn { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 0.75rem; border: 1px solid rgba(250, 204, 21, 0.6); background: rgba(250, 204, 21, 0.14); color: #fde68a; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; transition: background 150ms; } .acil-silence-btn:hover { background: rgba(250, 204, 21, 0.28); }
+
+/* ---- DrugPicker (acil ilaç seçici) ---- */
+.dp { position: relative; margin-bottom: 0.5rem; }
+.dp-trigger { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; padding: 0.55rem 0.8rem; border-radius: 0.9rem; border: 1px solid rgba(34, 211, 238, 0.4); background: linear-gradient(110deg, rgba(8, 47, 73, 0.55), rgba(76, 29, 149, 0.3)); color: #e2e8f0; transition: border-color 160ms, box-shadow 160ms; }
+.dp-trigger:hover:not(:disabled), .dp-trigger.open { border-color: #22d3ee; box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15); }
+.dp-trigger:disabled { opacity: 0.5; }
+.dp-ico { font-size: 1.25rem; line-height: 1; }
+.dp-sel { display: grid; min-width: 0; flex: 1; } .dp-sel b { font-size: 0.82rem; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dp-sel small { font-size: 0.66rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-chev { color: #67e8f9; transition: transform 200ms; } .dp-trigger.open .dp-chev { transform: rotate(180deg); }
+.dp-dose { margin-top: 0.35rem; padding: 0.35rem 0.6rem; border-radius: 0.7rem; background: rgba(192, 38, 211, 0.12); border: 1px solid rgba(232, 121, 249, 0.3); font-size: 0.68rem; color: #f5d0fe; line-height: 1.4; }
+.dp-panel { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 0.35rem); border-radius: 1rem; border: 1px solid rgba(34, 211, 238, 0.5); background: #0a1020; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 28px rgba(34, 211, 238, 0.15); padding: 0.55rem; animation: fade-up 180ms both; }
+.dp-search { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.7rem; border-radius: 0.8rem; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(34, 211, 238, 0.35); color: #67e8f9; }
+.dp-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #f8fafc; font-size: 0.8rem; } .dp-search input::placeholder { color: #64748b; } .dp-search button { color: #94a3b8; }
+.dp-recent { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; margin-top: 0.5rem; } .dp-recent > span { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.62rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; }
+.dp-recent button { padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(167, 139, 250, 0.4); color: #ddd6fe; font-size: 0.68rem; font-weight: 700; transition: transform 120ms; } .dp-recent button:hover { transform: translateY(-1px); background: rgba(139, 92, 246, 0.35); }
+.dp-cats { display: flex; gap: 0.3rem; overflow-x: auto; padding: 0.5rem 0 0.35rem; scrollbar-width: thin; }
+.dp-cats button { flex-shrink: 0; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid rgba(100, 116, 139, 0.5); color: #94a3b8; font-size: 0.64rem; font-weight: 800; background: rgba(15, 23, 42, 0.7); transition: all 140ms; } .dp-cats button.on { background: rgba(34, 211, 238, 0.2); border-color: #22d3ee; color: #a5f3fc; }
+.dp-list { max-height: 15rem; overflow-y: auto; display: grid; gap: 0.2rem; padding-right: 0.15rem; scrollbar-width: thin; }
+.dp-row { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; padding: 0.4rem 0.6rem; border-radius: 0.7rem; border: 1px solid transparent; color: #e2e8f0; transition: background 100ms; }
+.dp-row.hi { background: linear-gradient(110deg, rgba(34, 211, 238, 0.18), rgba(139, 92, 246, 0.18)); border-color: rgba(34, 211, 238, 0.4); }
+.dp-row.cur .dp-main b { color: #67e8f9; }
+.dp-main { display: grid; min-width: 0; flex: 1; } .dp-main b { font-size: 0.78rem; font-weight: 800; } .dp-main small { font-size: 0.62rem; color: #94a3b8; }
+.dp-main mark { background: rgba(250, 204, 21, 0.3); color: #fde68a; border-radius: 3px; padding: 0 1px; }
+.dp-via { font-style: normal; font-size: 0.58rem; font-weight: 800; padding: 0.1rem 0.4rem; border-radius: 999px; background: rgba(232, 121, 249, 0.18); color: #f5d0fe; } .dp-star { color: #facc15; }
+.dp-empty { padding: 1rem; text-align: center; font-size: 0.74rem; color: #94a3b8; }
+.dp-foot { margin-top: 0.4rem; text-align: right; font-size: 0.58rem; color: #64748b; }
+/* Anesthesia workstation visual system 2.8.1 */
+.app-shell { background: radial-gradient(ellipse at 55% -18%, #153140 0, #0b111a 44rem, #080d14 100%); }
+.app-header { min-height: 4.25rem; border-bottom-color: rgba(71,154,171,.24) !important; box-shadow: 0 12px 42px rgba(0,0,0,.28) !important; }
+.app-header h1 { letter-spacing: .15em; }
+.app-header nav { border-color: #25313b !important; background: rgba(8,15,23,.92) !important; }
+.monitor-panel { border: 1px solid #314856 !important; background: linear-gradient(145deg,#07121a,#0b1118 55%,#081219) !important; box-shadow: inset 0 1px rgba(255,255,255,.035),0 24px 55px rgba(0,0,0,.35) !important; }
+.monitor-panel .mon { width: 100%; max-width: none; }
+.sim-toolbar { display: flex; align-items: center; gap: .4rem; }
+.sim-toggle-btn,.sim-speed-select { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 1.75rem; padding: .3rem .5rem; border: 1px solid #314a58; border-radius: .55rem; background: #101d27; color: #c8dce2; font-size: .62rem; font-weight: 800; cursor: pointer; }
+.sim-speed-select select { border: 0; outline: 0; background: transparent; color: #d7edf2; font: 800 .62rem ui-monospace,monospace; }
+.sim-speed-select option { background: #10202b; }
+.sim-clock-tag { color: #819ba7; font-size: .56rem; font-weight: 600; }
+@media(prefers-reduced-motion:reduce) { .app-shell *, .app-shell *::before, .app-shell *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* Ayarlar → "Animasyonları azalt" */
+:root[data-reduce-motion="on"] *,
+:root[data-reduce-motion="on"] *::before,
+:root[data-reduce-motion="on"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
