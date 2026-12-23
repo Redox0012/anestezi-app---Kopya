@@ -91,7 +91,7 @@ export const buildOfflineDebrief = ({ scenario, clinicalContext, completed, miss
   return lines;
 };
 
-export const createSimulatedBloodGas = (clinicalContext, scenario, currentVitals, transfusedRbcUnits) => {
+export const createSimulatedBloodGas = (clinicalContext, scenario, currentVitals, transfusedRbcUnits, engineHb = null) => {
   const initialVitals = scenario.initialVitals;
   const getBaseline = (label, fallback) => {
     const item = clinicalContext.bloodGas.find((result) => result.label === label);
@@ -120,7 +120,11 @@ export const createSimulatedBloodGas = (clinicalContext, scenario, currentVitals
     else if (item.label === 'PaO₂') value = Math.round(paO2).toString();
     else if (item.label === 'HCO₃⁻') value = bicarbonate.toFixed(1);
     else if (item.label === 'Laktat') value = lactate.toFixed(1);
-    else if (item.label === 'Hb') value = (getBaseline('Hb', 12) + transfusedRbcUnits).toFixed(1);
+    else if (item.label === 'Hb') {
+      value = Number.isFinite(engineHb) && engineHb > 0
+        ? engineHb.toFixed(1)
+        : (getBaseline('Hb', 12) + transfusedRbcUnits).toFixed(1);
+    }
     return { ...item, value };
   });
 };

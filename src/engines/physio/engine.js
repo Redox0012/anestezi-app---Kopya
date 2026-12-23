@@ -199,7 +199,7 @@ function nmbBlock(s, o) {
 
 function mechanics(s, o, inp, driveVE, vdTot, block) {
   const p = s.p; const r = s.resp;
-  const B = Math.max(s.bronchoSpasm, inp.extraB || 0);
+  const B = Math.max(s.bronchoSpasm, clamp(inp.extraB || 0, 0, 3));
   const lar = inp.laryngospasm || 0;
   const rigid = o.rigid;
   const posF = inp.posFactor * (inp.pneumo ? 0.72 : 1) * (1 + 0.12 * block) * (1 - 0.65 * rigid) * (1 + 0.012 * Math.min(15, inp.peep));
@@ -212,7 +212,7 @@ function mechanics(s, o, inp, driveVE, vdTot, block) {
   // üst hava yolu tıkanıklığı (cihazsız)
   let obstruct = 0;
   if (!supported) {
-    obstruct = clamp(((p.flags.osa ? 0.55 : 0.12) * hill(s.U_H + 0.5 * s.fx.vdOp * 2, 0.8, 2) + 0.55 * hill(block, 0.25, 2)) * (1 - 0.9 * inp.maneuver), 0, 0.95);
+    obstruct = clamp(((p.flags.osa ? 0.55 : 0.12) * hill(s.U_H + 0.5 * o.vdOp * 2, 0.8, 2) + 0.55 * hill(block, 0.25, 2)) * (1 - 0.9 * inp.maneuver), 0, 0.95);
   }
   obstruct = Math.max(obstruct, lar * 0.97);
   let rr; let vt; let ppeak; let pplat; let peepi; let effort = 0; let ti = 0.4;
@@ -250,7 +250,8 @@ function mechanics(s, o, inp, driveVE, vdTot, block) {
     if (supported && rr > 0) vt = Math.max(vt, C * ps * 0.5);
     vt *= 1 - obstruct;
     effort = clamp(1 - diaph, 0, 1);
-    peepi = clamp((vt / C) * (Math.exp(-(60 / Math.max(3, rr)) * 0.6 / tau) / 1), 0, 8) * (B > 0.2 ? 1 : 0);
+    const exSpont = Math.exp(-(60 / Math.max(3, rr)) * 0.6 / Math.max(0.05, tau));
+    peepi = clamp((vt / C) * (exSpont / Math.max(0.08, 1 - exSpont)), 0, 8) * (B > 0.2 ? 1 : 0);
     pplat = (supported ? inp.peep : 0) + (supported ? ps * 0.5 : 0) + vt / C;
     ppeak = pplat + (R * (vt / 1000)) / 1.2;
     r.pmean = supported ? inp.peep + ps * 0.25 : 0;
@@ -296,13 +297,13 @@ function sub(s, h) {
   // hızlı yük ölçüleri
   const reactM = s.react ? s.react.M : 0;
   // ---- uyaran ve anestezi derinliği
+  s.U_H = Math.max(0, o.hyp); s.U_A = Math.max(0, o.anal);
   const stimType = s.t < s.stim.until ? s.stim.type : 'none';
   const A = s.U_H * 0.55 + s.U_A * 0.9;
   const cS = HYPNOTIC_STIM[stimType] || 0.8;
   const stimIntensity = STIM_LEVEL[stimType] ?? 0.2;
   const resp = stimType === 'none' ? 0 : stimIntensity * (1 - (A ** 3) / ((A ** 3) + (cS ** 3)));
   s.stimResp = resp;
-  s.U_H = Math.max(0, o.hyp); s.U_A = Math.max(0, o.anal);
   const uh = s.U_H * (1 + 0.15 * Math.min(s.U_A, 3));
   const bis = 97 - 97 * (uh ** 2.3) / (1 + uh ** 2.3);
   s.bis = clamp(bis + (s.nmbBlock > 0.9 ? 0 : 3 * hill(0.4 - uh, 0.2, 2)), 0, 98);
@@ -321,17 +322,16 @@ function sub(s, h) {
     let target = ageT < 1800 ? rc.sev : 0;
     target *= 1 - 0.85 * o.antiMast;
     if (rc.h1 && ageT > 240) target *= 0.85;
-    const tau = target > rc.M ? 40 : 420;
+    const tau = target > rc.M ? 40 : (o.antiMast > 0.3 ? 90 : 420);
     rc.M += (target - rc.M) * (1 - Math.exp(-h / tau));
     if (rc.kind === 'anaphylaxis' || rc.kind === 'histamine') {
       const leak = (rc.kind === 'anaphylaxis' ? 0.045 : 0.006) * rc.M * p.bv0 * (h / 60);
       if (cv.bv > 0.6 * p.bv0) cv.bv -= leak;
     }
-    if (rc.kind === 'anaphylaxis' || rc.kind === 'bronchospasm') s.bronchoSpasm = clamp(0.9 * rc.M * (rc.kind === 'bronchospasm' ? 1 : 0.9) * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
+    if (rc.kind === 'anaphylaxis') s.bronchoSpasm = clamp(0.81 * rc.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
+    else if (rc.kind === 'bronchospasm') s.bronchoSpasm = clamp(rc.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
     if (rc.kind === 'hyperK') { rc.K = rc.M * (1 - 0.9 * o.antiK); }
   } else s.bronchoSpasm = clamp(s.bronchoSpasm - 0.01 * h, 0, 1);
-  if (s.react && s.react.kind !== 'bronchospasm' && s.react.kind !== 'anaphylaxis') { /* ek bronkospazm yok */ }
-  if (s.react && s.react.kind === 'bronchospasm') s.bronchoSpasm = clamp(s.react.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
   if (s.mh) {
     const m = s.mh; const targ = m.sev * (1 - o.antiMH);
     m.H += (targ - m.H) * (1 - Math.exp(-h / (targ > m.H ? 360 : 240)));

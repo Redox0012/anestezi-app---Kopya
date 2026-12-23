@@ -69,6 +69,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 28, sex: 'Erkek', weight: 80, height: 182, asa: 'ASA 1', operation: 'Açık Apandektomi (Sevofluran + Süksinilkolin)', history: 'Bilinmeyen genetik kas yatkınlığı' },
     symptoms: 'Aniden EtCO2 78 mmHg üzerine fırladı. Taşipne, aşırı taşikardi (148 bpm), jeneralize kas sertliği (masseter rijiditesi) ve vücut sıcaklığı 39.8°C\'ye tırmanıyor!',
     initialVitals: { hr: 148, bpSys: 160, bpDia: 98, spo2: 93, etco2: 78, ppeak: 29, temp: 39.8, bis: 42 },
+    recoveryTargets: { hr: 96, bpSys: 124, bpDia: 76, spo2: 98, etco2: 37, ppeak: 20, temp: 37.0 },
     decayRates: { hr: 2.0, etco2: 1.8, temp: 0.2, spo2: -0.5 },
     seniorTip: 'MH PROTOKOLÜ: 1) Sevofluranı DERHAL kapat. 2) %100 O2 yüksek akış ver. 3) DANTROLEN (2.5 mg/kg = ~200 mg) yap. 4) Soğuk SF ile aktif soğut. 5) Yardım çağır.',
     idealSteps: [
@@ -79,10 +80,10 @@ export const CLINICAL_SCENARIOS = [
       { step: 5, action: 'Kıdemli Uzman & Yardım Ekibi Çağır', rationale: 'Malign Hipertermi çok personelli resüsitasyon gerektirir.' }
     ],
     requiredActions: [
-      { id: 'stop_gas', type: 'keyword', keywords: ['sevo', 'gaz', 'kapat', 'kes'], label: 'Sevofluran Kapat', impact: { etco2: -15, hr: -10 } },
-      { id: 'o2_100', type: 'keyword', keywords: ['100', 'o2', 'hiperventile', 'oksijen'], label: '%100 O2 Ver', impact: { etco2: -18, spo2: +6 } },
-      { id: 'dantrolene', type: 'drug', drugId: 'dantrolene', minDose: 150, label: 'Dantrolen (200 mg)', impact: { temp: -2.0, etco2: -22, hr: -25 } },
-      { id: 'cooling', type: 'keyword', keywords: ['soğut', 'buz', 'soğuk sf'], label: 'Aktif Soğutma', impact: { temp: -1.2 } },
+      { id: 'stop_gas', type: 'keyword', keywords: ['sevo', 'gaz', 'kapat', 'kes'], label: 'Sevofluran Kapat', impact: { etco2: -12, hr: -12, bpSys: -10, bpDia: -6 } },
+      { id: 'o2_100', type: 'keyword', keywords: ['100', 'o2', 'hiperventile', 'oksijen'], label: '%100 O2 Ver', impact: { etco2: -12, spo2: +5, hr: -8 } },
+      { id: 'dantrolene', type: 'drug', drugId: 'dantrolene', minDose: 150, label: 'Dantrolen (200 mg)', impact: { temp: -1.8, etco2: -16, hr: -24, bpSys: -20, bpDia: -12, ppeak: -7 } },
+      { id: 'cooling', type: 'keyword', keywords: ['soğut', 'buz', 'soğuk sf'], label: 'Aktif Soğutma', impact: { temp: -1.0, hr: -8 } },
       { id: 'call_senior', type: 'keyword', keywords: ['yardım', 'uzman', 'çağır', 'ekip'], label: 'Yardım Çağır', impact: {}, optional: true }
     ],
     explanation: 'Malign Hipertermi (MH), tetikleyici gazlar (Sevofluran/İsofluran) veya Süksinilkolin ile tetiklenen genetik myopatik krizdir.'
@@ -94,6 +95,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 7, sex: 'Kız', weight: 22, height: 118, asa: 'ASA 1', operation: 'Tonsillektomi & Adenoidektomi', history: 'Üst solunum yolu enfeksiyonu öyküsü' },
     symptoms: 'Ekstübasyon sonrası hastada aniden stridor, trakeal çekilmeler, sessiz göğüs ve SpO2 hızla %62 seviyesine çöküyor!',
     initialVitals: { hr: 165, bpSys: 138, bpDia: 88, spo2: 62, etco2: 12, ppeak: 46, temp: 36.7, bis: 85 },
+    recoveryTargets: { hr: 108, bpSys: 108, bpDia: 68, spo2: 98, etco2: 36, ppeak: 18, temp: 36.7 },
     decayRates: { hr: 2.8, spo2: -2.5, bpSys: 1.5 },
     seniorTip: 'LARİNGOSPAZM PROTOKOLÜ: 1) Sıkı maske ile CPAP (%100 O2) uygula. 2) Larson çentiğine bastır. 3) Derinleştirmek için Propofol (15-20 mg) veya acil Süksinilkolin (10-20 mg) yap.',
     idealSteps: [
@@ -102,10 +104,10 @@ export const CLINICAL_SCENARIOS = [
       { step: 3, action: 'Propofol veya Süksinilkolin Bolus', rationale: 'Açılmayan spazmlarda larenks kaslarını gevşetmek için şarttır.' }
     ],
     requiredActions: [
-      { id: 'cpap_o2', type: 'keyword', keywords: ['cpap', 'maske', '100', 'pozitif'], label: 'Sıkı Maske / %100 O2 CPAP', impact: { spo2: +20, hr: -18 } },
-      { id: 'larson', type: 'keyword', keywords: ['larson', 'çene', 'jaw'], label: 'Larson Çentiği Basısı', impact: { ppeak: -18, spo2: +15 } },
-      { id: 'propofol_deepen', type: 'drug', drugId: 'propofol', minDose: 15, label: 'Propofol (15-20 mg)', impact: { ppeak: -22, spo2: +18, hr: -15 } },
-      { id: 'succinylcholine_break', type: 'drug', drugId: 'succinylcholine', minDose: 10, label: 'Süksinilkolin (10-20 mg)', impact: { ppeak: -25, spo2: +25, hr: -20 } }
+      { id: 'cpap_o2', type: 'keyword', keywords: ['cpap', 'maske', '100', 'pozitif'], label: 'Sıkı Maske / %100 O2 CPAP', impact: { spo2: +16, etco2: +8, hr: -14, ppeak: -6 } },
+      { id: 'larson', type: 'keyword', keywords: ['larson', 'çene', 'jaw'], label: 'Larson Çentiği Basısı', impact: { ppeak: -10, spo2: +10, etco2: +6, hr: -10 } },
+      { id: 'propofol_deepen', type: 'drug', drugId: 'propofol', minDose: 15, label: 'Propofol (15-20 mg)', impact: { ppeak: -10, spo2: +8, etco2: +6, hr: -16, bpSys: -12, bpDia: -8 } },
+      { id: 'succinylcholine_break', type: 'drug', drugId: 'succinylcholine', minDose: 10, label: 'Süksinilkolin (10-20 mg)', impact: { ppeak: -14, spo2: +14, etco2: +10, hr: -18, bpSys: -14, bpDia: -10 } }
     ],
     explanation: 'Pediatrik vakalarda laringospazm, vokal kortların koruyucu kapama refleksidir. Hipoksi hızla gelişir.'
   },
@@ -116,6 +118,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 45, sex: 'Kadın', weight: 70, height: 165, asa: 'ASA 2', operation: 'Kolesistektomi', history: 'Penisilin ve gıda alerjisi' },
     symptoms: 'Antibiyotik verildikten 2 dakika sonra: Ciddi hipotansiyon (42/22 mmHg), eritrodermi, bronkospazm (Ppeak 45 cmH2O)!',
     initialVitals: { hr: 152, bpSys: 42, bpDia: 22, spo2: 80, etco2: 18, ppeak: 45, temp: 36.5, bis: 38 },
+    recoveryTargets: { hr: 98, bpSys: 116, bpDia: 70, spo2: 98, etco2: 35, ppeak: 20, temp: 36.5 },
     decayRates: { hr: 1.5, bpSys: -1.8, spo2: -1.2 },
     seniorTip: 'ANAFİLAKSİ TEK HAYAT KURTARICI İLACI ADRENALİNDİR! 0.05-0.1 mg IV titrasyonla yapın ve 1000 mL SF yükleyin.',
     idealSteps: [
@@ -125,10 +128,10 @@ export const CLINICAL_SCENARIOS = [
       { step: 4, action: 'Kortikosteroid (Prednol/Deksametazon)', rationale: 'Geç faz reaksiyonları engeller.' }
     ],
     requiredActions: [
-      { id: 'stop_allergen', type: 'keyword', keywords: ['alerjen', 'kes', 'antibiyotik', 'dur'], label: 'Alerjen İlancı Kes', impact: {} },
-      { id: 'adrenaline', type: 'drug', drugId: 'adrenaline', minDose: 0.05, label: 'Adrenalin IV (0.05-0.1 mg)', impact: { bpSys: +60, bpDia: +35, hr: -25, ppeak: -18 } },
-      { id: 'fluid_load', type: 'drug', drugId: 'fluid_sf', minDose: 500, label: '1000 mL SF Yükle', impact: { bpSys: +30, bpDia: +18 } },
-      { id: 'dexamethasone', type: 'drug', drugId: 'dexamethasone', minDose: 4, label: 'Deksametazon', impact: {} }
+      { id: 'stop_allergen', type: 'keyword', keywords: ['alerjen', 'kes', 'antibiyotik', 'dur'], label: 'Alerjen İlancı Kes', impact: { hr: -8 } },
+      { id: 'adrenaline', type: 'drug', drugId: 'adrenaline', minDose: 0.05, label: 'Adrenalin IV (0.05-0.1 mg)', impact: { bpSys: +48, bpDia: +30, hr: -24, ppeak: -18, spo2: +12, etco2: +11 } },
+      { id: 'fluid_load', type: 'drug', drugId: 'fluid_sf', minDose: 500, label: '1000 mL SF Yükle', impact: { bpSys: +26, bpDia: +16, hr: -14, spo2: +4, etco2: +5 } },
+      { id: 'dexamethasone', type: 'drug', drugId: 'dexamethasone', minDose: 4, label: 'Deksametazon', impact: { ppeak: -4, spo2: +2 } }
     ],
     explanation: 'Perioperatif anafilaksi masif histamin deşarjıdır. Birincil tedavi ADRENALİN + Sıvı yüklemesidir.'
   },
@@ -139,6 +142,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 60, sex: 'Erkek', weight: 82, height: 178, asa: 'ASA 3', operation: 'Santral Kateter & Laparoskopi', history: 'KOAH ve amfizem' },
     symptoms: 'Ventilatörde aniden yüksek basınç alarmı (Ppeak >48 cmH2O), sağ akciğer solunum sesi yok, hipotansiyon (55/30 mmHg) ve trakea sola kaymış!',
     initialVitals: { hr: 142, bpSys: 55, bpDia: 30, spo2: 74, etco2: 21, ppeak: 48, temp: 36.6, bis: 45 },
+    recoveryTargets: { hr: 94, bpSys: 116, bpDia: 72, spo2: 97, etco2: 35, ppeak: 20, temp: 36.6 },
     decayRates: { bpSys: -2.0, spo2: -1.5, ppeak: 1.2 },
     seniorTip: 'TANSİYON PNÖMOTORAKS TANI İLE MÜDAHALE GEREKTİRİR. 2. İnterkostal Aralık Midklaviküler hattan iğne dekompresyonu yapın!',
     idealSteps: [
@@ -146,8 +150,8 @@ export const CLINICAL_SCENARIOS = [
       { step: 2, action: '%100 O2 Başlat', rationale: 'Doku hipoksisini önlemek için şarttır.' }
     ],
     requiredActions: [
-      { id: 'needle_decomp', type: 'keyword', keywords: ['iğne', 'dekompresyon', '2. interkostal', 'torakostomi'], label: 'İğne Dekompresyonu', impact: { bpSys: +55, bpDia: +30, ppeak: -24, spo2: +20 } },
-      { id: 'o2_100', type: 'keyword', keywords: ['100', 'o2', 'oksijen'], label: '%100 O2 Başlat', impact: { spo2: +8 } }
+      { id: 'needle_decomp', type: 'keyword', keywords: ['iğne', 'dekompresyon', '2. interkostal', 'torakostomi'], label: 'İğne Dekompresyonu', impact: { bpSys: +55, bpDia: +35, hr: -36, ppeak: -26, spo2: +16, etco2: +12 } },
+      { id: 'o2_100', type: 'keyword', keywords: ['100', 'o2', 'oksijen'], label: '%100 O2 Başlat', impact: { spo2: +8, hr: -8 } }
     ],
     explanation: 'Tansiyon pnömotoraksta biriken hava kalbe venöz dönüşü engeller.'
   },
@@ -158,6 +162,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 50, sex: 'Kadın', weight: 65, height: 160, asa: 'ASA 2', operation: 'Infraclavicular Blok', history: '20 mL %0.5 Bupivakain bloğu' },
     symptoms: 'Blok sonrası 3. dakikada: Dilde uyuşma, metalik tat, ardından nöbet, ventriküler aritmi ve ciddi hipotansiyon!',
     initialVitals: { hr: 155, bpSys: 58, bpDia: 32, spo2: 84, etco2: 22, ppeak: 24, temp: 36.6, bis: 30 },
+    recoveryTargets: { hr: 96, bpSys: 112, bpDia: 68, spo2: 98, etco2: 35, ppeak: 19, temp: 36.6 },
     decayRates: { hr: 1.8, bpSys: -1.5, spo2: -1.0 },
     seniorTip: 'LAST SPESİFİK ANTİDOTU %20 INTRALIPID EMÜLSİYONDUR! (1.5 mL/kg bolus = ~100 mL).',
     idealSteps: [
@@ -165,8 +170,8 @@ export const CLINICAL_SCENARIOS = [
       { step: 2, action: '%100 O2 & Havayolu Güvenliği', rationale: 'Hipoksi ve asidoz toksisiteyi ağırlaştırır.' }
     ],
     requiredActions: [
-      { id: 'intralipid', type: 'drug', drugId: 'lipid_emulsion', minDose: 80, label: 'Intralipid %20 (100 mL)', impact: { bpSys: +50, bpDia: +28, hr: -32 } },
-      { id: 'airway_sec', type: 'keyword', keywords: ['entübe', '100', 'o2', 'havayolu'], label: '%100 O2 Güvenliği', impact: { spo2: +12 } }
+      { id: 'intralipid', type: 'drug', drugId: 'lipid_emulsion', minDose: 80, label: 'Intralipid %20 (100 mL)', impact: { bpSys: +50, bpDia: +32, hr: -45, etco2: +10, ppeak: -4 } },
+      { id: 'airway_sec', type: 'keyword', keywords: ['entübe', '100', 'o2', 'havayolu'], label: '%100 O2 Güvenliği', impact: { spo2: +13, etco2: +3, hr: -10 } }
     ],
     explanation: 'Bupivakain miyokard ve beyin sodyum kanallarını bloke eder. %20 Intralipid ilacı hapsederek temizler.'
   },
@@ -178,6 +183,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 68, sex: 'Erkek', weight: 78, height: 172, asa: 'ASA 3', operation: 'Revizyon kalça artroplastisi', history: 'Antikoagülan kullanımı; ameliyat öncesi ekip tarafından değerlendirilmiş' },
     symptoms: 'Cerrahi alanda hızla artan kanama ve aspiratör haznesinde biriken kanla birlikte nabız yükseliyor, tansiyon düşüyor. Periferik perfüzyon zayıf; sıcaklık ve EtCO2 düşme eğiliminde. Ekipten kanama kaynağını doğrulaması ve kan kaybını tahmin etmesi isteniyor.',
     initialVitals: { hr: 138, bpSys: 68, bpDia: 38, spo2: 96, etco2: 24, ppeak: 18, temp: 35.2, bis: 48 },
+    recoveryTargets: { hr: 94, bpSys: 110, bpDia: 66, spo2: 98, etco2: 34, ppeak: 18, temp: 36.4 },
     decayRates: { hr: 1.2, bpSys: -1.4, bpDia: -0.8, etco2: -0.5, temp: -0.1 },
     seniorTip: 'EĞİTİM SENARYOSU: Cerrahi ekibe kanamayı hemen bildirin ve yardım çağırın; kurumun masif kanama protokolü ile kan bankası sürecini başlatın. Damar yolu, ısı kaybı, kan gazı/hemogram/koagülasyon ve kalsiyum izlemini ekip talimatıyla koordine edin. Kan ürünü seçimi ve transfüzyon kararı uzman ekip ve yerel protokole aittir.',
     idealSteps: [
@@ -191,10 +197,10 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'hemorrhage_team', type: 'keyword', keywords: ['kanama', 'yardım', 'cerrahi ekip'], label: 'Kanamayı bildir ve yardım çağır', impact: { bpSys: 4 }, optional: true },
-      { id: 'massive_transfusion_protocol', type: 'keyword', keywords: ['masif kanama', 'kan bankası', 'transfüzyon protokolü'], label: 'Kan bankası / masif kanama protokolü', impact: { bpSys: 7, bpDia: 4 } },
-      { id: 'hemorrhage_monitoring', type: 'keyword', keywords: ['ısıtma', 'kan gazı', 'koagülasyon', 'kanama odağı'], label: 'Kanama kontrolü ve izlem koordinasyonu', impact: { temp: 0.3, etco2: 3 } },
+      { id: 'massive_transfusion_protocol', type: 'keyword', keywords: ['masif kanama', 'kan bankası', 'transfüzyon protokolü'], label: 'Kan bankası / masif kanama protokolü', impact: { bpSys: 22, bpDia: 12, hr: -20, etco2: 5 } },
+      { id: 'hemorrhage_monitoring', type: 'keyword', keywords: ['ısıtma', 'kan gazı', 'koagülasyon', 'kanama odağı'], label: 'Kanama kontrolü ve izlem koordinasyonu', impact: { temp: 1.0, etco2: 4, bpSys: 6, bpDia: 4 } },
       { id: 'hemorrhage_identity', type: 'keyword', keywords: ['ürün kontrol', 'kimlik doğrula'], label: 'Hasta ve kan ürünü kimliğini doğrula', impact: {} },
-      { id: 'hemorrhage_reassess', type: 'keyword', keywords: ['hemodinami yeniden değerlendir', 'yanıtı tekrar değerlendir'], label: 'Hemodinami ve yanıtı yeniden değerlendir', impact: { bpSys: 4 } },
+      { id: 'hemorrhage_reassess', type: 'keyword', keywords: ['hemodinami yeniden değerlendir', 'yanıtı tekrar değerlendir'], label: 'Hemodinami ve yanıtı yeniden değerlendir', impact: { bpSys: 10, bpDia: 6, hr: -12 } },
       { id: 'hemorrhage_medication_review', type: 'keyword', keywords: ['antikoagülan öyküsü', 'son doz zamanını', 'böbrek fonksiyonunu'], label: 'Antikoagülan ve son doz öyküsünü doğrula', impact: {} },
       { id: 'hemorrhage_lab_review', type: 'keyword', keywords: ['kan gazı ve laboratuvarı klinik bulgularla birlikte değerlendir'], label: 'Kan gazı ve laboratuvar eğilimini yeniden değerlendir', impact: {} }
     ],
@@ -208,6 +214,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 54, sex: 'Kadın', weight: 92, height: 158, asa: 'ASA 3', operation: 'Elektif tiroid cerrahisi', history: 'Önceki anestezi kaydında zor maske ventilasyonu notu; boyun hareketi kısıtlı' },
     symptoms: 'İndüksiyon sonrası ilk entübasyon girişimi başarısız. Maske ventilasyonunda göğüs hareketi yetersiz, SpO2 düşüyor ve kapnografi dalgası zayıflıyor. Tekrarlayan girişimler yerine ekip planı ve oksijenizasyonun önceliklendirilmesi gerekiyor.',
     initialVitals: { hr: 128, bpSys: 104, bpDia: 62, spo2: 76, etco2: 18, ppeak: 38, temp: 36.5, bis: 55 },
+    recoveryTargets: { hr: 86, bpSys: 118, bpDia: 72, spo2: 98, etco2: 36, ppeak: 20, temp: 36.5 },
     decayRates: { hr: 1, bpSys: -0.6, spo2: -1.1, etco2: -0.4, ppeak: 0.5 },
     seniorTip: 'EĞİTİM SENARYOSU: Yardım çağırın, oksijenizasyonu sürdürün ve deneyimli anestezi ekibinin zor havayolu algoritmasına geçmesini sağlayın. Tekrarlayan girişimlerin riskini değerlendirin; uygun kurtarma havayolu ve sonraki adımlar yerel zor havayolu protokolüne göre belirlenmelidir.',
     idealSteps: [
@@ -221,10 +228,10 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'airway_help', type: 'keyword', keywords: ['zor havayolu', 'yardım çağır', 'anestezi ekibi'], label: 'Zor havayolu ekibini çağır', impact: { hr: -8 }, optional: true },
-      { id: 'airway_oxygenation', type: 'keyword', keywords: ['oksijenizasyon', 'maske ventilasyon', 'maske'], label: 'Oksijenizasyon ve ventilasyonu değerlendir', impact: { spo2: 12, etco2: 5 } },
-      { id: 'airway_equipment_check', type: 'keyword', keywords: ['tüp konumu', 'devre kontrol'], label: 'Tüp ve devreyi kontrol et', impact: { ppeak: -4 } },
-      { id: 'airway_rescue_plan', type: 'keyword', keywords: ['kurtarma havayolu', 'supraglottik', 'acil havayolu planı'], label: 'Kurtarma havayolu planını doğrula', impact: { spo2: 8, ppeak: -5 } },
-      { id: 'airway_reassess', type: 'keyword', keywords: ['yanıtı yeniden değerlendir', 'kapnografi dalgası'], label: 'Oksijenizasyon yanıtını yeniden değerlendir', impact: { spo2: 4 } },
+      { id: 'airway_oxygenation', type: 'keyword', keywords: ['oksijenizasyon', 'maske ventilasyon', 'maske'], label: 'Oksijenizasyon ve ventilasyonu değerlendir', impact: { spo2: 12, etco2: 6, hr: -10 } },
+      { id: 'airway_equipment_check', type: 'keyword', keywords: ['tüp konumu', 'devre kontrol'], label: 'Tüp ve devreyi kontrol et', impact: { ppeak: -8 } },
+      { id: 'airway_rescue_plan', type: 'keyword', keywords: ['kurtarma havayolu', 'supraglottik', 'acil havayolu planı'], label: 'Kurtarma havayolu planını doğrula', impact: { spo2: 8, ppeak: -8, etco2: 8, hr: -14 } },
+      { id: 'airway_reassess', type: 'keyword', keywords: ['yanıtı yeniden değerlendir', 'kapnografi dalgası'], label: 'Oksijenizasyon yanıtını yeniden değerlendir', impact: { spo2: 3, etco2: 4, hr: -8 } },
       { id: 'airway_allergy_check', type: 'keyword', keywords: ['lateks alerjisini', 'lateks alerjisi', 'alerji ve malzeme'], label: 'Lateks alerjisini ve ekipman hazırlığını doğrula', impact: {} },
       { id: 'airway_lab_review', type: 'keyword', keywords: ['kan gazı ve laboratuvarı klinik bulgularla birlikte değerlendir'], label: 'Kan gazı ve oksijenasyon eğilimini yeniden değerlendir', impact: {} }
     ],
@@ -238,6 +245,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 41, sex: 'Erkek', weight: 84, height: 176, asa: 'ASA 2', operation: 'Laparoskopik apendektomi', history: 'Astım öyküsü; indüksiyondan sonra havayolu basınçları yükseliyor' },
     symptoms: 'Ventilatörde ekspiratuvar akım uzuyor, hışıltı ve yüksek basınç alarmı var. EtCO2 yükselirken SpO2 düşmeye başlıyor. Tüp kıvrılması, sekresyon, devre sorunu ve bronkospazm ekip tarafından sistematik biçimde değerlendirilmeli.',
     initialVitals: { hr: 132, bpSys: 112, bpDia: 68, spo2: 86, etco2: 58, ppeak: 42, temp: 36.4, bis: 46 },
+    recoveryTargets: { hr: 90, bpSys: 118, bpDia: 72, spo2: 97, etco2: 38, ppeak: 21, temp: 36.4 },
     decayRates: { hr: 1, bpSys: -0.4, spo2: -0.8, etco2: 1.1, ppeak: 1 },
     seniorTip: 'EĞİTİM SENARYOSU: Anestezi uzmanına haber verin; oksijenasyonu desteklerken devre, tüp konumu ve açıklığını kontrol edin. Bronkospazm tedavisi ile ilaç seçimi/dozu uzman tarafından, hastanın klinik durumu ve yerel protokole göre belirlenmelidir.',
     idealSteps: [
@@ -250,10 +258,10 @@ export const CLINICAL_SCENARIOS = [
       { step: 7, action: 'Kan gazı ve ventilasyon eğilimini havayolu basınçlarıyla birlikte değerlendir', rationale: 'Örnekleme zamanı, EtCO₂ ve ventilatör ölçümleri klinik ekiple birlikte yorumlanmalıdır.' }
     ],
     requiredActions: [
-      { id: 'bronchospasm_support', type: 'keyword', keywords: ['oksijen', 'o2'], label: 'Oksijen desteğini başlat', impact: { spo2: 6 } },
+      { id: 'bronchospasm_support', type: 'keyword', keywords: ['oksijen', 'o2'], label: 'Oksijen desteğini başlat', impact: { spo2: 6, hr: -6 } },
       { id: 'bronchospasm_check', type: 'keyword', keywords: ['devre kontrol', 'tüp konumu', 'tüp açıklığı'], label: 'Tüp ve devreyi kontrol et', impact: { ppeak: -8, etco2: -5 } },
-      { id: 'bronchodilator_plan', type: 'keyword', keywords: ['bronkodilatör', 'bronkospazm tedavisi', 'uzman istemi'], label: 'Uzman istemiyle bronkospazm tedavisi', impact: { ppeak: -12, spo2: 8, etco2: -8 } },
-      { id: 'bronchospasm_reassess', type: 'keyword', keywords: ['etco2 ve basınçları izle', 'ventilasyon yanıtını değerlendir'], label: 'EtCO2 ve havayolu basınçlarını yeniden değerlendir', impact: { ppeak: -3, etco2: -3 } },
+      { id: 'bronchodilator_plan', type: 'keyword', keywords: ['bronkodilatör', 'bronkospazm tedavisi', 'uzman istemi'], label: 'Uzman istemiyle bronkospazm tedavisi', impact: { ppeak: -11, spo2: 6, etco2: -10, hr: -20 } },
+      { id: 'bronchospasm_reassess', type: 'keyword', keywords: ['etco2 ve basınçları izle', 'ventilasyon yanıtını değerlendir'], label: 'EtCO2 ve havayolu basınçlarını yeniden değerlendir', impact: { ppeak: -3, etco2: -4, hr: -10 } },
       { id: 'bronchospasm_escalate', type: 'keyword', keywords: ['alternatif nedenleri değerlendir', 'daha ileri destek'], label: 'Yanıt yoksa alternatifleri ve ileri desteği değerlendir', impact: {} },
       { id: 'bronchospasm_history', type: 'keyword', keywords: ['astım öyküsü', 'kurtarıcı inhaler'], label: 'Astım öyküsünü ve son ilaç kullanımını doğrula', impact: {} },
       { id: 'bronchospasm_lab_review', type: 'keyword', keywords: ['kan gazı ve laboratuvarı klinik bulgularla birlikte değerlendir'], label: 'Kan gazı ve ventilasyon eğilimini yeniden değerlendir', impact: {} }
@@ -268,6 +276,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 29, sex: 'Kadın', weight: 74, height: 164, asa: 'ASA 2', operation: 'Sezaryen; spinal anestezi sonrası', history: 'Gebeliğin 38. haftası; blok sonrası hızla yükselen uyuşma ve nefes darlığı' },
     symptoms: 'Hasta ellerinde uyuşma ve nefes alamama hissi bildiriyor; konuşması zayıflıyor, bradikardi ve ciddi hipotansiyon gelişiyor. Oksijenlenme başlangıçta korunmuş olsa da ventilasyon ve bilinç yakından izlenmeli.',
     initialVitals: { hr: 48, bpSys: 62, bpDia: 34, spo2: 92, etco2: 27, ppeak: 20, temp: 36.3, bis: 58 },
+    recoveryTargets: { hr: 82, bpSys: 112, bpDia: 68, spo2: 98, etco2: 34, ppeak: 18, temp: 36.4 },
     decayRates: { hr: -1, bpSys: -1.2, bpDia: -0.8, spo2: -0.4, etco2: -0.3 },
     seniorTip: 'EĞİTİM SENARYOSU: Anestezi uzmanı ve obstetrik ekibi hemen çağırın; anne hava yolu, solunum ve dolaşımını destekleyin. Gebelikte pozisyon ve hemodinamik müdahaleler uzman ekipçe, obstetrik ve kurum protokolüne uygun yönetilmelidir.',
     idealSteps: [
@@ -281,10 +290,10 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'high_block_help', type: 'keyword', keywords: ['anestezi ekibi', 'obstetrik ekip', 'yardım çağır'], label: 'Anestezi/obstetrik ekibi çağır', impact: { hr: 5, bpSys: 4 }, optional: true },
-      { id: 'high_block_airway', type: 'keyword', keywords: ['havayolu', 'solunum desteği', 'oksijen', 'o2'], label: 'Havayolu ve solunumu değerlendir', impact: { spo2: 6, etco2: 3 } },
-      { id: 'high_block_circulation', type: 'keyword', keywords: ['sol yan', 'pozisyon', 'dolaşım desteği'], label: 'Pozisyon ve dolaşım desteğini koordine et', impact: { bpSys: 18, bpDia: 10, hr: 8 } },
-      { id: 'high_block_medication', type: 'keyword', keywords: ['uzman istemiyle vazopressör', 'ilaç istemi'], label: 'İlaç hazırlığını uzman istemiyle koordine et', impact: { bpSys: 6 } },
-      { id: 'high_block_reassess', type: 'keyword', keywords: ['anne ve fetüs yanıtını izle', 'üst düzey bakım devri'], label: 'Anne/fetüs yanıtını izle ve devri planla', impact: { spo2: 2 } },
+      { id: 'high_block_airway', type: 'keyword', keywords: ['havayolu', 'solunum desteği', 'oksijen', 'o2'], label: 'Havayolu ve solunumu değerlendir', impact: { spo2: 5, etco2: 6 } },
+      { id: 'high_block_circulation', type: 'keyword', keywords: ['sol yan', 'pozisyon', 'dolaşım desteği'], label: 'Pozisyon ve dolaşım desteğini koordine et', impact: { bpSys: 28, bpDia: 18, hr: 18 } },
+      { id: 'high_block_medication', type: 'keyword', keywords: ['uzman istemiyle vazopressör', 'ilaç istemi'], label: 'İlaç hazırlığını uzman istemiyle koordine et', impact: { bpSys: 18, bpDia: 12, hr: 12 } },
+      { id: 'high_block_reassess', type: 'keyword', keywords: ['anne ve fetüs yanıtını izle', 'üst düzey bakım devri'], label: 'Anne/fetüs yanıtını izle ve devri planla', impact: { spo2: 1, hr: 4 } },
       { id: 'high_block_history', type: 'keyword', keywords: ['gebelik hipertansiyonu', 'ilaç ve alerji kaydı'], label: 'Gebelik hastalıklarını, ilaç ve alerjileri doğrula', impact: {} },
       { id: 'high_block_lab_review', type: 'keyword', keywords: ['kan gazı ve laboratuvarı klinik bulgularla birlikte değerlendir'], label: 'Kan gazı ve klinik eğilimi birlikte değerlendir', impact: {} }
     ],
@@ -298,6 +307,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 57, sex: 'Erkek', weight: 81, height: 174, asa: 'ASA 3', operation: 'Kolorektal cerrahi; kan ürünü infüzyonu sırasında', history: 'Kanama nedeniyle transfüzyon başlatılmış; ürün ve hasta kimliği doğrulanmalı' },
     symptoms: 'Kan ürünü infüzyonu sürerken ani ateş, titreme, dispne, oksijen satürasyonunda düşme ve hipotansiyon gelişiyor. Transfüzyon reaksiyonu olasılığında ürün güvenliği, hasta değerlendirmesi ve hızlı bildirim birlikte yürütülmeli.',
     initialVitals: { hr: 132, bpSys: 78, bpDia: 46, spo2: 86, etco2: 27, ppeak: 26, temp: 39.1, bis: 48 },
+    recoveryTargets: { hr: 92, bpSys: 114, bpDia: 68, spo2: 97, etco2: 35, ppeak: 20, temp: 37.3 },
     decayRates: { hr: 1, bpSys: -1, bpDia: -0.6, spo2: -0.7, temp: 0.1 },
     seniorTip: 'EĞİTİM SENARYOSU: Transfüzyonu hemen durdurup anestezi/cerrahi ekibine ve kan bankasına haber verin. Hastayı ve ürünü tanımlama bilgileriyle kontrol edin; damar yolu ve örnek/ürün işlemlerini kurum transfüzyon reaksiyonu protokolüne göre sürdürün. Ürün yeniden başlatılmaz; tedavi ve incelemeler uzman ekipçe yönetilir.',
     idealSteps: [
@@ -310,11 +320,11 @@ export const CLINICAL_SCENARIOS = [
       { step: 7, action: 'Kan gazı ve seri laboratuvarı klinik gidişle birlikte gözden geçir', rationale: 'Sonuçlar örnekleme zamanı, bazal değerler ve klinik bulgularla birlikte değerlendirilmelidir.' }
     ],
     requiredActions: [
-      { id: 'reaction_stop', type: 'keyword', keywords: ['transfüzyonu durdur', 'kan ürününü kes', 'infüzyonu durdur'], label: 'Transfüzyonu durdur', impact: { temp: -0.2 } },
-      { id: 'reaction_access', type: 'keyword', keywords: ['damar yolunu protokole göre açık tut', 'yeni set'], label: 'Damar yolunu kurum protokolüne göre yönet', impact: {} },
-      { id: 'reaction_notify', type: 'keyword', keywords: ['kan bankası', 'transfüzyon reaksiyonu', 'anestezi ekibi'], label: 'Kan bankası ve ekibe haber ver', impact: { bpSys: 5, spo2: 3 } },
-      { id: 'reaction_verify', type: 'keyword', keywords: ['kimlik doğrula', 'ürün kontrol', 'örnekleri gönder', 'ürün torbası'], label: 'Hasta/ürün doğrulama ve protokol işlemleri', impact: { hr: -5 } },
-      { id: 'reaction_monitor', type: 'keyword', keywords: ['reaksiyon boyunca izle', 'ürünü yeniden başlatma', 'vital bulguları izle'], label: 'Hastayı izle ve ürünü yeniden başlatma', impact: { temp: -0.1 } },
+      { id: 'reaction_stop', type: 'keyword', keywords: ['transfüzyonu durdur', 'kan ürününü kes', 'infüzyonu durdur'], label: 'Transfüzyonu durdur', impact: { temp: -0.6, hr: -12, ppeak: -3 } },
+      { id: 'reaction_access', type: 'keyword', keywords: ['damar yolunu protokole göre açık tut', 'yeni set'], label: 'Damar yolunu kurum protokolüne göre yönet', impact: { bpSys: 8, bpDia: 4 } },
+      { id: 'reaction_notify', type: 'keyword', keywords: ['kan bankası', 'transfüzyon reaksiyonu', 'anestezi ekibi'], label: 'Kan bankası ve ekibe haber ver', impact: { bpSys: 14, bpDia: 8, spo2: 6, etco2: 4 } },
+      { id: 'reaction_verify', type: 'keyword', keywords: ['kimlik doğrula', 'ürün kontrol', 'örnekleri gönder', 'ürün torbası'], label: 'Hasta/ürün doğrulama ve protokol işlemleri', impact: { hr: -10 } },
+      { id: 'reaction_monitor', type: 'keyword', keywords: ['reaksiyon boyunca izle', 'ürünü yeniden başlatma', 'vital bulguları izle'], label: 'Hastayı izle ve ürünü yeniden başlatma', impact: { temp: -0.9, bpSys: 12, bpDia: 8, spo2: 5, hr: -14, ppeak: -3, etco2: 4 } },
       { id: 'reaction_history', type: 'keyword', keywords: ['kalp yetersizliği', 'önceki transfüzyon reaksiyonu'], label: 'Kalp hastalığı ve önceki reaksiyon öyküsünü bildir', impact: {} },
       { id: 'reaction_lab_review', type: 'keyword', keywords: ['kan gazı ve laboratuvarı klinik bulgularla birlikte değerlendir'], label: 'Kan gazı ve laboratuvarı klinik gidişle birlikte değerlendir', impact: {} }
     ],
@@ -328,6 +338,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 46, sex: 'Kadın', weight: 72, height: 166, asa: 'ASA 2', operation: 'Acil laparoskopik cerrahi; indüksiyon dönemi', history: 'Acil açlık süresi kısıtlı; reflü öyküsü' },
     symptoms: 'İndüksiyon sırasında ağız içinde mide içeriği fark ediliyor; öksürük, oksijen satürasyonunda düşme ve havayolu basıncında artış gelişiyor.',
     initialVitals: { hr: 122, bpSys: 108, bpDia: 66, spo2: 84, etco2: 30, ppeak: 36, temp: 36.5, bis: 52 },
+    recoveryTargets: { hr: 88, bpSys: 118, bpDia: 72, spo2: 97, etco2: 36, ppeak: 21, temp: 36.5 },
     decayRates: { hr: 0.6, bpSys: -0.5, spo2: -1, etco2: -0.3, ppeak: 0.4 },
     seniorTip: 'EĞİTİM SENARYOSU: Olayı yüksek sesle bildirin, anestezi ekibini çağırın; aspirasyon ve havayolu/oksijenasyon desteğini ekip ve kurum protokolüne göre koordine edin.',
     idealSteps: [
@@ -339,10 +350,10 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'aspiration_call', type: 'keyword', keywords: ['aspirasyon ekibini çağır'], label: 'Aspirasyon şüphesini bildir ve ekibi çağır', impact: { hr: -3 }, optional: true },
-      { id: 'aspiration_support', type: 'keyword', keywords: ['aspirasyon ve havayolu desteğini koordine et'], label: 'Aspirasyon/havayolu desteğini koordine et', impact: { ppeak: -5 } },
-      { id: 'aspiration_oxygen', type: 'keyword', keywords: ['oksijenasyon desteğine yardım et'], label: 'Oksijenasyon desteğine yardım et', impact: { spo2: 5 } },
-      { id: 'aspiration_monitor', type: 'keyword', keywords: ['kapnografi ve basınçları izle'], label: 'Kapnografi ve havayolu basıncını izle', impact: { etco2: 2 } },
-      { id: 'aspiration_reassess', type: 'keyword', keywords: ['solunum yanıtını yeniden değerlendir'], label: 'Solunum yanıtını yeniden değerlendir', impact: { spo2: 2 } }
+      { id: 'aspiration_support', type: 'keyword', keywords: ['aspirasyon ve havayolu desteğini koordine et'], label: 'Aspirasyon/havayolu desteğini koordine et', impact: { ppeak: -10, spo2: 4, hr: -8 } },
+      { id: 'aspiration_oxygen', type: 'keyword', keywords: ['oksijenasyon desteğine yardım et'], label: 'Oksijenasyon desteğine yardım et', impact: { spo2: 7, hr: -12 } },
+      { id: 'aspiration_monitor', type: 'keyword', keywords: ['kapnografi ve basınçları izle'], label: 'Kapnografi ve havayolu basıncını izle', impact: { etco2: 4 } },
+      { id: 'aspiration_reassess', type: 'keyword', keywords: ['solunum yanıtını yeniden değerlendir'], label: 'Solunum yanıtını yeniden değerlendir', impact: { spo2: 2, ppeak: -5, hr: -10, etco2: 2 } }
     ],
     quickActions: [
       { label: 'Aspirasyon Ekibini Çağır', keywords: ['aspirasyon ekibini çağır'] },
@@ -361,6 +372,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 67, sex: 'Erkek', weight: 80, height: 174, asa: 'ASA 3', operation: 'Abdominal cerrahi sonrası derlenme ünitesi', history: 'Obstrüktif uyku apnesi; opioid analjezi uygulanmış' },
     symptoms: 'Derlenmede hasta giderek uyukluyor; solunumu yüzeyselleşiyor, apne araları ve oksijen satürasyonunda düşme gözleniyor.',
     initialVitals: { hr: 58, bpSys: 102, bpDia: 64, spo2: 86, etco2: 58, ppeak: 15, temp: 36.2, bis: 74 },
+    recoveryTargets: { hr: 76, bpSys: 116, bpDia: 70, spo2: 97, etco2: 39, ppeak: 15, temp: 36.4 },
     decayRates: { hr: -0.4, bpSys: -0.5, spo2: -1.3, etco2: 1.2 },
     seniorTip: 'EĞİTİM SENARYOSU: Derhal anestezi ekibini haberdar edin, havayolu/ventilasyon desteğine yardım edin ve hastayı yakın izleyin. İlaç ve ileri tedavi kararları yetkili ekip tarafından verilir.',
     idealSteps: [
@@ -371,10 +383,10 @@ export const CLINICAL_SCENARIOS = [
       { step: 5, action: 'Son opioid zamanını ve ek sedatifleri ekibe bildir', rationale: 'İlaç zaman çizgisi klinik değerlendirme için bağlam sağlar.' }
     ],
     requiredActions: [
-      { id: 'opioid_call', type: 'keyword', keywords: ['solunum baskılanmasını bildir'], label: 'Solunum baskılanmasını bildir', impact: { hr: 2 } },
-      { id: 'opioid_support', type: 'keyword', keywords: ['havayolu ventilasyon desteğine yardım et'], label: 'Havayolu/ventilasyon desteğine yardım et', impact: { spo2: 5, etco2: -5 } },
+      { id: 'opioid_call', type: 'keyword', keywords: ['solunum baskılanmasını bildir'], label: 'Solunum baskılanmasını bildir', impact: { hr: 4 } },
+      { id: 'opioid_support', type: 'keyword', keywords: ['havayolu ventilasyon desteğine yardım et'], label: 'Havayolu/ventilasyon desteğine yardım et', impact: { spo2: 8, etco2: -12, hr: 8, bpSys: 8 } },
       { id: 'opioid_monitor', type: 'keyword', keywords: ['satürasyon ve ventilasyonu izle'], label: 'Satürasyon ve ventilasyonu birlikte izle', impact: {} },
-      { id: 'opioid_reassess', type: 'keyword', keywords: ['sedasyon ve solunumu yeniden değerlendir'], label: 'Sedasyon ve solunumu yeniden değerlendir', impact: { etco2: -3 } },
+      { id: 'opioid_reassess', type: 'keyword', keywords: ['sedasyon ve solunumu yeniden değerlendir'], label: 'Sedasyon ve solunumu yeniden değerlendir', impact: { spo2: 3, etco2: -7, hr: 6, bpSys: 6 } },
       { id: 'opioid_med_history', type: 'keyword', keywords: ['opioid ve sedatif zamanlarını bildir'], label: 'Opioid/sedatif zamanlarını bildir', impact: {} }
     ],
     quickActions: [
@@ -394,6 +406,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 51, sex: 'Kadın', weight: 68, height: 162, asa: 'ASA 2', operation: 'Laparoskopik jinekolojik cerrahi; derlenme ünitesi', history: 'Genel anestezi ve nöromüsküler blokör kullanımı' },
     symptoms: 'Hasta uyanık görünmesine karşın öksürüğü zayıf, başını kaldırmakta ve derin nefes almakta güçlük çekiyor; solunum yüzeysel ve SpO2 düşüyor.',
     initialVitals: { hr: 96, bpSys: 112, bpDia: 70, spo2: 90, etco2: 48, ppeak: 16, temp: 36.1, bis: 82 },
+    recoveryTargets: { hr: 80, bpSys: 118, bpDia: 72, spo2: 98, etco2: 38, ppeak: 16, temp: 36.3 },
     decayRates: { spo2: -0.8, etco2: 0.6 },
     seniorTip: 'EĞİTİM SENARYOSU: Anestezi ekibini çağırın, havayolu ve ventilasyonu destekleyin. Kantitatif nöromüsküler izlem ve geri döndürme planının doğrulanmasını uzman ekiple koordine edin.',
     idealSteps: [
@@ -405,10 +418,10 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'nmb_call', type: 'keyword', keywords: ['rezidüel blok şüphesini bildir'], label: 'Rezidüel blok şüphesini bildir', impact: {} },
-      { id: 'nmb_support', type: 'keyword', keywords: ['havayolu ve solunuma destek ol'], label: 'Havayolu/solunuma destek ol', impact: { spo2: 4, etco2: -3 } },
+      { id: 'nmb_support', type: 'keyword', keywords: ['havayolu ve solunuma destek ol'], label: 'Havayolu/solunuma destek ol', impact: { spo2: 5, etco2: -5, hr: -8 } },
       { id: 'nmb_quantitative', type: 'keyword', keywords: ['kantitatif nöromüsküler ölçümü doğrula'], label: 'Kantitatif nöromüsküler ölçümü doğrula', impact: {} },
       { id: 'nmb_plan', type: 'keyword', keywords: ['geri döndürme planını doğrula'], label: 'Geri döndürme planını ekipçe doğrula', impact: {} },
-      { id: 'nmb_reassess', type: 'keyword', keywords: ['solunum gücü ve oksijenasyonu değerlendir'], label: 'Solunum gücü ve oksijenasyonu değerlendir', impact: { spo2: 3 } }
+      { id: 'nmb_reassess', type: 'keyword', keywords: ['solunum gücü ve oksijenasyonu değerlendir'], label: 'Solunum gücü ve oksijenasyonu değerlendir', impact: { spo2: 3, etco2: -5, hr: -8 } }
     ],
     quickActions: [
       { label: 'Rezidüel Blok Şüphesini Bildir', keywords: ['rezidüel blok şüphesini bildir'] },
@@ -427,6 +440,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 72, sex: 'Erkek', weight: 76, height: 170, asa: 'ASA 3', operation: 'Kalça artroplastisi sonrası derlenme', history: 'Atriyal fibrilasyon; antikoagülan öyküsü teyit edilmeli' },
     symptoms: 'Derlenmede yeni yüz asimetrisi, tek taraflı güçsüzlük ve konuşmada bozulma fark ediliyor; bulguların başlangıç zamanı netleştirilmeli.',
     initialVitals: { hr: 108, bpSys: 168, bpDia: 92, spo2: 95, etco2: 34, ppeak: 16, temp: 36.4, bis: 84 },
+    recoveryTargets: { hr: 90, bpSys: 146, bpDia: 84, spo2: 97, etco2: 35, ppeak: 16, temp: 36.5 },
     decayRates: { hr: 0.2 },
     seniorTip: 'EĞİTİM SENARYOSU: Kurumun inme yanıtını hemen etkinleştirin. Son normal görülme zamanını kaydedin ve yeni nörolojik bulguları acil ekibe iletin.',
     idealSteps: [
@@ -460,6 +474,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 64, sex: 'Kadın', weight: 74, height: 164, asa: 'ASA 3', operation: 'Diz artroplastisi sonrası derlenme', history: 'Venöz tromboemboli risk etmenleri; profilaksi kaydı gözden geçirilmeli' },
     symptoms: 'Derlenmede aniden dispne, taşikardi ve oksijen satürasyonunda düşme gelişiyor; EtCO₂ düşüyor ve tansiyon gerilemeye başlıyor.',
     initialVitals: { hr: 136, bpSys: 86, bpDia: 52, spo2: 82, etco2: 20, ppeak: 18, temp: 36.6, bis: 82 },
+    recoveryTargets: { hr: 98, bpSys: 110, bpDia: 66, spo2: 95, etco2: 30, ppeak: 18, temp: 36.6 },
     decayRates: { hr: 0.8, bpSys: -0.9, spo2: -0.9, etco2: -0.5 },
     seniorTip: 'EĞİTİM SENARYOSU: Ani değişikliği ve emboli olasılığını acil klinik ekibe bildirin; oksijenasyon ve monitör desteğini ekip talimatıyla sürdürün. Tanı ve tedavi uzman ekibin sorumluluğundadır.',
     idealSteps: [
@@ -470,11 +485,11 @@ export const CLINICAL_SCENARIOS = [
       { step: 5, action: 'Yanıtı tekrar değerlendir ve acil bakım devrini hazırla', rationale: 'Değişimin seyri ve bakım devri eksiksiz aktarılmalıdır.' }
     ],
     requiredActions: [
-      { id: 'pe_call', type: 'keyword', keywords: ['ani değişikliği bildir ve yardım çağır'], label: 'Ani değişikliği bildir ve yardım çağır', impact: { hr: -3 }, optional: true },
-      { id: 'pe_oxygen', type: 'keyword', keywords: ['oksijenasyon desteğini sürdür'], label: 'Oksijenasyon desteğini sürdür', impact: { spo2: 5 } },
+      { id: 'pe_call', type: 'keyword', keywords: ['ani değişikliği bildir ve yardım çağır'], label: 'Ani değişikliği bildir ve yardım çağır', impact: { hr: -6 }, optional: true },
+      { id: 'pe_oxygen', type: 'keyword', keywords: ['oksijenasyon desteğini sürdür'], label: 'Oksijenasyon desteğini sürdür', impact: { spo2: 10, hr: -14, etco2: 4 } },
       { id: 'pe_monitor', type: 'keyword', keywords: ['etco2 spo2 ve tansiyonu izle'], label: 'EtCO₂, SpO₂ ve tansiyonu izle', impact: {} },
       { id: 'pe_risk', type: 'keyword', keywords: ['tromboemboli riskini bildir'], label: 'Tromboemboli riskini bildir', impact: {} },
-      { id: 'pe_handoff', type: 'keyword', keywords: ['yanıtı değerlendir ve devri hazırla'], label: 'Yanıtı değerlendir ve devri hazırla', impact: { bpSys: 3 } }
+      { id: 'pe_handoff', type: 'keyword', keywords: ['yanıtı değerlendir ve devri hazırla'], label: 'Yanıtı değerlendir ve devri hazırla', impact: { bpSys: 18, bpDia: 10, spo2: 3, etco2: 6, hr: -18 } }
     ],
     quickActions: [
       { label: 'Ani Değişikliği Bildir / Yardım Çağır', keywords: ['ani değişikliği bildir ve yardım çağır'] },
@@ -493,6 +508,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 79, sex: 'Kadın', weight: 62, height: 158, asa: 'ASA 3', operation: 'Abdominal cerrahi sonrası derlenme', history: 'Hafif bilişsel bozukluk; işitme cihazı kullanıyor' },
     symptoms: 'Hasta derlenmede dalgalanan dikkat, yönelim bozukluğu ve ajitasyon gösteriyor; monitör kablolarını çıkarmaya çalışıyor.',
     initialVitals: { hr: 112, bpSys: 154, bpDia: 84, spo2: 91, etco2: 36, ppeak: 16, temp: 37.2, bis: 78 },
+    recoveryTargets: { hr: 88, bpSys: 130, bpDia: 74, spo2: 96, etco2: 36, ppeak: 16, temp: 36.9 },
     decayRates: { hr: 0.4, spo2: -0.3 },
     seniorTip: 'EĞİTİM SENARYOSU: Hastayı yaralanmaya karşı güvenli tutun, değişikliği anestezi ekibine bildirin ve oksijenasyon, vital bulgular, ağrı ve temel geri döndürülebilir etmenlerin değerlendirilmesine yardımcı olun.',
     idealSteps: [
@@ -504,8 +520,8 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'delirium_report', type: 'keyword', keywords: ['mental durum değişikliğini bildir'], label: 'Mental durum değişikliğini bildir', impact: {} },
-      { id: 'delirium_safety', type: 'keyword', keywords: ['hastayı yaralanmaya karşı güvenli tut'], label: 'Hastayı yaralanmaya karşı güvenli tut', impact: {} },
-      { id: 'delirium_basics', type: 'keyword', keywords: ['oksijenasyon vital ve ağrıyı değerlendir'], label: 'Oksijenasyon, vital ve ağrıyı değerlendir', impact: { spo2: 2 } },
+      { id: 'delirium_safety', type: 'keyword', keywords: ['hastayı yaralanmaya karşı güvenli tut'], label: 'Hastayı yaralanmaya karşı güvenli tut', impact: { hr: -8 } },
+      { id: 'delirium_basics', type: 'keyword', keywords: ['oksijenasyon vital ve ağrıyı değerlendir'], label: 'Oksijenasyon, vital ve ağrıyı değerlendir', impact: { spo2: 5, hr: -14, bpSys: -18, bpDia: -8 } },
       { id: 'delirium_baseline', type: 'keyword', keywords: ['duyusal destek ve bazali doğrula'], label: 'Duyusal desteği ve bazal durumu doğrula', impact: {} },
       { id: 'delirium_handoff', type: 'keyword', keywords: ['başlangıcı kaydet ve devret'], label: 'Başlangıç zamanını kaydet ve devret', impact: {} }
     ],
@@ -526,6 +542,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 63, sex: 'Erkek', weight: 70, height: 169, asa: 'ASA 2', operation: 'Uzun süren ürolojik cerrahi sonrası derlenme', history: 'Uzun operasyon; ameliyathane ısı kaybı riski' },
     symptoms: 'Derlenmede hasta belirgin titriyor; ölçülen sıcaklık 35°C altında ve oksijen tüketimi artmış görünüyor.',
     initialVitals: { hr: 104, bpSys: 118, bpDia: 72, spo2: 94, etco2: 34, ppeak: 16, temp: 34.6, bis: 80 },
+    recoveryTargets: { hr: 82, bpSys: 120, bpDia: 74, spo2: 97, etco2: 36, ppeak: 16, temp: 36.4 },
     decayRates: { hr: 0.2, temp: -0.15 },
     seniorTip: 'EĞİTİM SENARYOSU: Sıcaklığı uygun yöntemle yeniden ölçüp trendi bildirin; aktif ısıtma ve transfer planını kurum protokolüne göre ekipçe koordine edin.',
     idealSteps: [
@@ -537,8 +554,8 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'hypothermia_confirm', type: 'keyword', keywords: ['sıcaklığı doğrula ve bildir'], label: 'Sıcaklığı doğrula ve bildir', impact: {} },
-      { id: 'hypothermia_warm', type: 'keyword', keywords: ['aktif ısıtmayı koordine et'], label: 'Aktif ısıtmayı koordine et', impact: { temp: 0.5 } },
-      { id: 'hypothermia_monitor', type: 'keyword', keywords: ['sıcaklık ve vital eğilimini izle'], label: 'Sıcaklık/vital eğilimini izle', impact: {} },
+      { id: 'hypothermia_warm', type: 'keyword', keywords: ['aktif ısıtmayı koordine et'], label: 'Aktif ısıtmayı koordine et', impact: { temp: 1.4, hr: -14, spo2: 3 } },
+      { id: 'hypothermia_monitor', type: 'keyword', keywords: ['sıcaklık ve vital eğilimini izle'], label: 'Sıcaklık/vital eğilimini izle', impact: { temp: 0.2 } },
       { id: 'hypothermia_safety', type: 'keyword', keywords: ['ısıtma cihazı güvenliğini kontrol et'], label: 'Isıtma cihazı güvenliğini kontrol et', impact: {} },
       { id: 'hypothermia_handoff', type: 'keyword', keywords: ['sıcaklık planını devret'], label: 'Sıcaklık planını devret', impact: {} }
     ],
@@ -559,6 +576,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 58, sex: 'Erkek', weight: 88, height: 180, asa: 'ASA 3', operation: 'Uzun süreli prone omurga cerrahisi sonrası', history: 'Uzun operasyon; yüz/göz basısı ve pozisyon kayıtları gözden geçirilmeli' },
     symptoms: 'Hasta uyandığında bir gözünde bulanık görme ve görme alanı kaybı olduğunu bildiriyor; yakınması yeni başlamış.',
     initialVitals: { hr: 92, bpSys: 138, bpDia: 82, spo2: 97, etco2: 36, ppeak: 17, temp: 36.4, bis: 80 },
+    recoveryTargets: { hr: 82, bpSys: 128, bpDia: 78, spo2: 98, etco2: 36, ppeak: 17, temp: 36.4 },
     decayRates: {},
     seniorTip: 'EĞİTİM SENARYOSU: Yeni görme yakınmasını acil olarak anestezi ve cerrahi ekibe iletin; başlangıç zamanını kaydedin ve hızlı uzman değerlendirmesini koordine edin.',
     idealSteps: [
@@ -592,6 +610,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 61, sex: 'Kadın', weight: 70, height: 163, asa: 'ASA 3', operation: 'Ameliyat sonrası derlenme alanı', history: 'Yeni yanıtsızlık ve normal olmayan solunum; ekip çağrısı gecikmemeli' },
     symptoms: 'Hasta yanıtsız hale geliyor, normal solunumu ve nabzı alınamıyor; monitör ritmi acil ekip değerlendirmesi gerektiriyor.',
     initialVitals: { hr: 32, bpSys: 42, bpDia: 24, spo2: 58, etco2: 12, ppeak: 18, temp: 36.1, bis: 10 },
+    recoveryTargets: { hr: 88, bpSys: 106, bpDia: 64, spo2: 96, etco2: 34, ppeak: 18, temp: 36.2 },
     decayRates: { hr: -0.4, bpSys: -0.7, spo2: -0.8, etco2: -0.3 },
     seniorTip: 'EĞİTİM SENARYOSU: Kurumun acil yanıtını/kod çağrısını etkinleştirin, eğitim ve yerel protokole göre resüsitasyon ekibine yardım edin ve defibrilatörü hazır edin.',
     idealSteps: [
@@ -603,9 +622,9 @@ export const CLINICAL_SCENARIOS = [
     ],
     requiredActions: [
       { id: 'arrest_code', type: 'keyword', keywords: ['kod çağrısını etkinleştir'], label: 'Kod çağrısını etkinleştir', impact: {} },
-      { id: 'arrest_cpr', type: 'keyword', keywords: ['protokole göre cpr desteği'], label: 'Protokole göre CPR desteği', impact: { bpSys: 8, etco2: 3 } },
-      { id: 'arrest_defib', type: 'keyword', keywords: ['defibrilatörü hazırla'], label: 'Defibrilatörü hazırla', impact: {} },
-      { id: 'arrest_airway', type: 'keyword', keywords: ['havayolu oksijenasyon desteğini koordine et'], label: 'Havayolu/oksijenasyon desteğini koordine et', impact: { spo2: 5 } },
+      { id: 'arrest_cpr', type: 'keyword', keywords: ['protokole göre cpr desteği'], label: 'Protokole göre CPR desteği', impact: { hr: 38, bpSys: 38, bpDia: 22, etco2: 14 } },
+      { id: 'arrest_defib', type: 'keyword', keywords: ['defibrilatörü hazırla'], label: 'Defibrilatörü hazırla', impact: { hr: 12, bpSys: 14, bpDia: 10 } },
+      { id: 'arrest_airway', type: 'keyword', keywords: ['havayolu oksijenasyon desteğini koordine et'], label: 'Havayolu/oksijenasyon desteğini koordine et', impact: { spo2: 28, etco2: 6 } },
       { id: 'arrest_document', type: 'keyword', keywords: ['olay zamanlarını kaydet'], label: 'Olay zamanlarını kaydet', impact: {} }
     ],
     quickActions: [
@@ -625,6 +644,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 36, sex: 'Kadın', weight: 68, height: 164, asa: 'ASA 2', operation: 'Elektif jinekolojik cerrahi', history: 'Önceki ameliyatta lateks teması sonrası kaşıntı ve ürtiker; notlar arasında ilaç alerjisi belirsizliği' },
     symptoms: 'Yeni antibiyotik uygulamasından kısa süre sonra yaygın kızarıklık ve ürtiker görülüyor; tansiyon düşme eğiliminde, havayolu basıncı yükseliyor. Hasta öyküsünde penisilin sonrası dudak şişmesi notu var.',
     initialVitals: { hr: 118, bpSys: 86, bpDia: 52, spo2: 91, etco2: 30, ppeak: 28, temp: 36.6, bis: 48 },
+    recoveryTargets: { hr: 86, bpSys: 116, bpDia: 70, spo2: 98, etco2: 36, ppeak: 20, temp: 36.6 },
     decayRates: { bpSys: -1.2, bpDia: -0.8, spo2: -0.4, ppeak: 0.3 },
     seniorTip: 'EĞİTİM SENARYOSU: Maruziyeti ekipçe durdurma/ doğrulama, yardım çağırma, havayolu-solunum-dolaşımın yakından izlenmesi ve kurumun anafilaksi algoritmasının yetkili ekipçe uygulanmasını koordine edin. Bu vaka ilaç dozu önermez.',
     idealSteps: [
@@ -634,9 +654,9 @@ export const CLINICAL_SCENARIOS = [
       { step: 4, action: 'Alerji/lateks öyküsünü doğrula ve kaydet', rationale: 'Gelecek bakım ve malzeme seçimi için reaksiyon öyküsü kaydı önemlidir.' }
     ],
     requiredActions: [
-      { id: 'allergy_trigger', type: 'keyword', keywords: ['alerjeni kes', 'tetikleyiciyi bildir'], label: 'Olası tetikleyiciyi durdurma/doğrulama sürecini ekiple başlat', impact: {} },
+      { id: 'allergy_trigger', type: 'keyword', keywords: ['alerjeni kes', 'tetikleyiciyi bildir'], label: 'Olası tetikleyiciyi durdurma/doğrulama sürecini ekiple başlat', impact: { hr: -8, ppeak: -2 } },
       { id: 'allergy_help', type: 'keyword', keywords: ['yardım çağır', 'anafilaksi yanıtını başlat'], label: 'Yardım çağır ve kurum yanıtını başlat', impact: {} },
-      { id: 'allergy_monitor', type: 'keyword', keywords: ['havayolu solunum dolaşımı izle', 'vital bulguları izle'], label: 'ABC ve monitör eğilimlerini izle', impact: { bpSys: 4, spo2: 2, ppeak: -1 } },
+      { id: 'allergy_monitor', type: 'keyword', keywords: ['havayolu solunum dolaşımı izle', 'vital bulguları izle'], label: 'ABC ve monitör eğilimlerini izle', impact: { bpSys: 20, bpDia: 12, spo2: 5, ppeak: -5, hr: -18, etco2: 4 } },
       { id: 'allergy_record', type: 'keyword', keywords: ['alerji öyküsünü kaydet', 'lateks alerjisini bildir'], label: 'Alerji ve reaksiyon öyküsünü doğrula/kaydet', impact: {} }
     ],
     quickActions: [
@@ -655,6 +675,7 @@ export const CLINICAL_SCENARIOS = [
     patient: { age: 43, sex: 'Erkek', weight: 75, height: 176, asa: 'ASA 2', operation: 'Baş-boyun cerrahisi; elektrokoter kullanımı', history: 'Oksijen kaynağı ve enerji cihazları aynı cerrahi alanda' },
     symptoms: 'Cerrahi örtü yakınında duman ve alev fark ediliyor; hasta havayolunun ve çevredeki yanıcı materyalin etkilenme olasılığı var.',
     initialVitals: { hr: 118, bpSys: 126, bpDia: 76, spo2: 89, etco2: 32, ppeak: 22, temp: 36.5, bis: 50 },
+    recoveryTargets: { hr: 88, bpSys: 120, bpDia: 74, spo2: 97, etco2: 36, ppeak: 18, temp: 36.5 },
     decayRates: { spo2: -0.8, hr: 0.5, ppeak: 0.3 },
     seniorTip: 'EĞİTİM SENARYOSU: Yangını yüksek sesle duyurun ve kurumun ameliyathane yangın yanıtını başlatın. Oksijen/enerji kaynağı, yanıcı materyal ve havayolu adımları eğitimli ekip tarafından yerel protokole göre yönetilmelidir.',
     idealSteps: [
@@ -667,8 +688,8 @@ export const CLINICAL_SCENARIOS = [
     requiredActions: [
       { id: 'fire_announce', type: 'keyword', keywords: ['yangını duyur ve yardım çağır'], label: 'Yangını duyur ve yardım çağır', impact: {} },
       { id: 'fire_sources', type: 'keyword', keywords: ['oksijen enerji kaynaklarını koordine et'], label: 'Oksijen/enerji kaynaklarını koordine et', impact: {} },
-      { id: 'fire_extinguish', type: 'keyword', keywords: ['söndürme adımlarına yardım et'], label: 'Söndürme adımlarına yardım et', impact: {} },
-      { id: 'fire_patient', type: 'keyword', keywords: ['havayolu duman maruziyetini bildir'], label: 'Havayolu/duman maruziyetini bildir', impact: { spo2: 4, ppeak: -2 } },
+      { id: 'fire_extinguish', type: 'keyword', keywords: ['söndürme adımlarına yardım et'], label: 'Söndürme adımlarına yardım et', impact: { hr: -10 } },
+      { id: 'fire_patient', type: 'keyword', keywords: ['havayolu duman maruziyetini bildir'], label: 'Havayolu/duman maruziyetini bildir', impact: { spo2: 8, ppeak: -4, hr: -16, etco2: 4 } },
       { id: 'fire_document', type: 'keyword', keywords: ['yangın olayını kaydet ve devret'], label: 'Yangın olayını kaydet ve devret', impact: {} }
     ],
     quickActions: [

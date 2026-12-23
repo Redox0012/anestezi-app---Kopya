@@ -94,7 +94,7 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
             <Ventilator
               modal title="Anestezi ventilatörü" onClose={() => sim.setVentSettingsOpen(false)}
               active={scenarioStarted && !scenarioFinished}
-              rr={ventMech?.rr ?? vitals.rr} vt={ventMech?.vt ?? sim.acuteRespiratoryState.tidalVolume} ppeak={vitals.ppeak}
+              rr={ventMech?.rr ?? vitals.rr} vt={ventMech?.vt ?? ventSettings.vt} ppeak={vitals.ppeak}
               plateauPressure={ventMech?.pplat} autoPeep={ventMech?.peepi ?? 0} minuteVentilation={ventMech?.mv}
               compliance={ventMech?.mech?.C} resistance={ventMech?.mech?.R} tau={ventMech?.mech?.tau} pmean={ventMech?.pmean}
               etco2={vitals.etco2} spo2={vitals.spo2} recruit={ventMech?.recruit ?? 0}
