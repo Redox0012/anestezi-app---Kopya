@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Activity, Award, BookOpen, Settings, Stethoscope, Volume2, VolumeX } from 'lucide-react';
 import BackgroundDecor from './BackgroundDecor.jsx';
+import WorkspaceTheme from './components/WorkspaceTheme.jsx';
 import AcilPage from './features/acil/AcilPage.jsx';
 import { DOSE_INFO as BASE_DOSE_INFO } from './DrugKnowledge.js';
 import { EXTRA_DOSE_INFO } from './ExtraDrugs.js';
@@ -48,7 +49,7 @@ export default function App() {
   const toggleFav = (id) => setFavIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   return (
-    <div className="app-shell min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col antialiased selection:bg-cyan-500 selection:text-slate-950">
+    <div data-active-workspace={activeTab === 'simulator' ? 'acil' : activeTab} className="app-shell min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col antialiased selection:bg-cyan-500 selection:text-slate-950">
       <BackgroundDecor />
 
       <header className="app-header bg-slate-900/90 backdrop-blur-xl border-b border-cyan-500/30 px-4 py-3 sticky top-0 z-50 flex items-center justify-between shadow-2xl">
@@ -87,6 +88,7 @@ export default function App() {
             {TABS.map(({ id, label, icon: Icon, activeClass }) => (
               <button
                 key={id}
+                aria-current={activeTab === id ? 'page' : undefined}
                 onClick={() => setActiveTab(id)}
                 className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl text-xs font-black transition-all ${
                   activeTab === id ? activeClass : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
@@ -103,7 +105,7 @@ export default function App() {
       <main className="app-main flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 flex flex-col gap-6">
         {visitedTabs.simulator && (
           <div hidden={activeTab !== 'simulator'}>
-            <AcilPage isActive={activeTab === 'simulator'} audioMuted={audioMuted} setAudioMuted={setAudioMuted} doseInfo={DOSE_INFO} />
+            <WorkspaceTheme variant="acil"><AcilPage isActive={activeTab === 'simulator'} audioMuted={audioMuted} setAudioMuted={setAudioMuted} doseInfo={DOSE_INFO} /></WorkspaceTheme>
           </div>
         )}
 
@@ -113,10 +115,10 @@ export default function App() {
               <IdameSimulation key={idameResetKey} audioMuted={audioMuted} setAudioMuted={setAudioMuted} isActive={activeTab === 'idame'} />
             </div>
           )}
-          {activeTab === 'profile' && <ProfileTab />}
+          {activeTab === 'profile' && <WorkspaceTheme variant="profile"><ProfileTab /></WorkspaceTheme>}
           {visitedTabs.guide && (
             <div hidden={activeTab !== 'guide'}>
-              <DrugGuide
+              <WorkspaceTheme variant="guide"><DrugGuide
                 drugs={ANESTHESIA_DRUG_CABINET}
                 doseInfo={DOSE_INFO}
                 simEffects={SIMULATED_DRUG_EFFECTS}
@@ -125,10 +127,10 @@ export default function App() {
                 toggleFav={toggleFav}
                 colors={DRUG_CATEGORY_COLORS}
                 iconFor={categoryIcon}
-              />
+              /></WorkspaceTheme>
             </div>
           )}
-          {activeTab === 'settings' && <SettingsTab />}
+          {activeTab === 'settings' && <WorkspaceTheme variant="settings"><SettingsTab /></WorkspaceTheme>}
         </Suspense>
       </main>
 
