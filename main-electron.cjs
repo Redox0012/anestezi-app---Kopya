@@ -12,7 +12,7 @@ function createWindow() {
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
   // --dev: Vite sunucusu (npm run dev) açıkken; aksi halde `npm run build` çıktısı (dist)
-  if (isDev) win.loadURL('http://localhost:5173');
+  if (isDev) win.loadURL('http://localhost:3000');
   else win.loadFile(path.join(__dirname, 'dist', 'index.html'));
 }
 
