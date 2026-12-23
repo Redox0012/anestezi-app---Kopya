@@ -1,0 +1,46 @@
+.pwa-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+  padding: .45rem max(1rem, env(safe-area-inset-right)) max(.45rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: #111d2c;
+  color: #c5d5e7;
+  font-size: .75rem;
+}
+.pwa-status button {
+  border: 1px solid #688ba4;
+  border-radius: .65rem;
+  padding: .45rem .8rem;
+  color: #e4f8f6;
+  background: #25475a;
+  font-weight: 700;
+}
+.pwa-status--update {
+  position: fixed;
+  z-index: 100;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  box-shadow: 0 -5px 20px #0005;
+}
+@media (pointer: coarse) {
+  .pwa-status button, .app-nav button,
+  .case-panel button, .patient-panel button, .action-panel button,
+  .glass-card button, .dg button { min-height: 44px; }
+  .app-nav button { flex-shrink: 0; }
+  .app-shell { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  input:not([type=range]):not([type=checkbox]):not([type=radio]), select { min-height: 40px; }
+}
+@media (pointer: coarse) and (max-width: 1250px) {
+  .app-header { flex-wrap: wrap; gap: .55rem; }
+  .app-header > div:last-child { width: 100%; display: flex; align-items: center; }
+  .app-nav { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+}
+@media (pointer: coarse) and (max-width: 700px) {
+  .app-header { padding-inline: .65rem; }
+  .app-header > div:last-child { gap: .35rem; }
+  .app-nav button span { white-space: nowrap; }
+  .app-main { padding-inline: .65rem; }
+}
