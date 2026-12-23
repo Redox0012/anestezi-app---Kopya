@@ -1,12 +1,15 @@
 // Ham hasta kaydından (İdame vakası ya da Acil senaryosu) fizyolojik hasta modeli üretir.
 import { clamp } from './util.js';
+import { isMale, withoutNegatedConditions } from '../../utils/clinicalText.js';
 
 const has = (text, re) => re.test(text || '');
 
 export function parseAge(age) {
   if (typeof age === 'number') return age;
   const t = String(age || '').toLowerCase();
-  const n = parseFloat(t.replace(',', '.')) || 35;
+  const parsed = parseFloat(t.replace(',', '.'));
+  const n = Number.isFinite(parsed) && parsed >= 0 ? parsed : 35;
+  if (/hafta/.test(t)) return n / 52;
   if (/ay/.test(t)) return n / 12;
   if (/gün/.test(t)) return n / 365;
   return n;
@@ -16,8 +19,8 @@ export function buildPatient(raw = {}, base = {}) {
   const age = parseAge(raw.age ?? raw.ageYears);
   const wt = Number(raw.weight) || 70;
   const ht = Number(raw.height) || 170;
-  const male = /erkek|male|^[em]$/i.test(String(raw.sex || '').trim());
-  const text = `${raw.history || ''} ${raw.comorbidities || ''} ${raw.medications || ''} ${raw.operation || ''}`;
+  const male = isMale(raw.sex);
+  const text = withoutNegatedConditions(`${raw.history || ''} ${raw.comorbidities || ''} ${raw.medications || ''} ${raw.operation || ''}`);
   const child = age < 12;
   const infant = age < 1;
   const bmi = wt / ((ht / 100) ** 2);
