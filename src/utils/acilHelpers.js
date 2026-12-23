@@ -1,6 +1,7 @@
 import { EXTRA_EFFECTS, BIS_PATCH } from '../DrugEffects.js';
 import { CLINICAL_SCENARIOS } from '../data/acilScenarios.js';
 import { convert } from '../DrugKnowledge.js';
+import { isMale } from './clinicalText.js';
 
 export const normalizeClinicalText = (text) => text
   .toLocaleLowerCase('tr-TR')
@@ -128,7 +129,7 @@ export const createAcuteVentSettings = (patient) => {
   const ageValue = Number.parseFloat(patient.age) || 35;
   const age = /ay/i.test(patient.age) ? ageValue / 12 : /hafta|gün/i.test(patient.age) ? ageValue / 52 : ageValue;
   const rate = age < 1 ? 32 : age < 5 ? 24 : age < 12 ? 18 : 14;
-  const male = /erkek|male|^[em]$/i.test(String(patient.sex || '').trim());
+  const male = isMale(patient.sex);
   const predictedWeight = age < 12 ? patient.weight : Math.max(40, (male ? 50 : 45.5) + 0.91 * (patient.height - 152.4));
   return { mode: 'VCV', rate, vt: Math.round(predictedWeight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2 };
 };
