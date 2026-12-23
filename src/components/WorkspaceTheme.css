@@ -465,5 +465,14 @@
 .workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief) [class*="text-[10px]"] {
   font-size: .75rem;
 }
+.workspace--acil .transfusion-reactions-summary {
+  color: #7c2d12 !important;
+}
+.workspace--acil .transfusion-reactions-hint {
+  color: #7c5a40 !important;
+}
+.workspace--acil .transfusion-reaction-button {
+  color: #7c2d12 !important;
+}
 .workspace--profile [class*="text-[11px]"], .workspace--settings [class*="text-[11px]"],
 .workspace--guide .dg-foot { font-size: .75rem; }

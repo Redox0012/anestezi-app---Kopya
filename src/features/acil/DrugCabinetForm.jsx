@@ -213,9 +213,9 @@ export default function DrugCabinetForm({
               </div>
             </details>
 
-            <details open={lowerQuickActionsOpen} className="bg-orange-950/20 p-2 rounded-xl border border-orange-500/30">
-              <summary onClick={(event) => { event.preventDefault(); setLowerQuickActionsOpen((open) => !open); }} className="cursor-pointer list-none text-[9px] font-black uppercase text-orange-300 tracking-wider">
-                Transfüzyon Reaksiyonu & Güvenlik <span className="ml-1 font-medium normal-case text-slate-500">· komutları aç</span>
+            <details open={lowerQuickActionsOpen} className="transfusion-reactions bg-orange-950/20 p-2 rounded-xl border border-orange-500/30">
+              <summary onClick={(event) => { event.preventDefault(); setLowerQuickActionsOpen((open) => !open); }} className="transfusion-reactions-summary cursor-pointer list-none text-[9px] font-black uppercase text-orange-300 tracking-wider">
+                Transfüzyon Reaksiyonu & Güvenlik <span className="transfusion-reactions-hint ml-1 font-medium normal-case text-slate-500">· komutları aç</span>
               </summary>
               <div className="flex flex-wrap gap-1">
                 {QUICK_ACTION_GROUPS.transfusion.map((item) => (
@@ -223,7 +223,7 @@ export default function DrugCabinetForm({
                     key={item.label}
                     disabled={!scenarioStarted || scenarioFinished}
                     onClick={() => onApplyQuickAction(item.label, item.keywords)}
-                    className="px-2.5 py-1 bg-slate-950 hover:bg-orange-900/50 text-orange-300 border border-orange-500/30 rounded text-[11px] font-bold transition-all"
+                    className="transfusion-reaction-button px-2.5 py-1 bg-slate-950 hover:bg-orange-900/50 text-orange-300 border border-orange-500/30 rounded text-[11px] font-bold transition-all"
                   >
                     + {item.label}
                   </button>
