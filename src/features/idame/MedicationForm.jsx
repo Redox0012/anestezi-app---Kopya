@@ -4,8 +4,9 @@ import { DRUG_REF, evaluateDose, medicationDoseUnit } from '../../DrugKnowledge.
 import { applyClick } from '../../monitorSound.js';
 import { parseLocalizedNumber } from '../../utils/numberInput.js';
 import { MEDICATION_PHASES } from './constants.js';
+import { medicationInput, newAdministrationId } from '../../engines/physio/medicationInput.js';
 
-const UNIT_OPTIONS = ['mg', 'g', 'mcg', 'mg/kg', 'mcg/kg', 'mcg/kg/dk', 'mcg/kg/sa', 'mg/kg/sa', 'mg/sa', 'mg/dk', 'mL', 'mEq', '%'];
+const UNIT_OPTIONS = ['mg', 'g', 'mcg', 'mg/kg', 'mcg/kg', 'mcg/kg/dk', 'mcg/kg/sa', 'mg/kg/sa', 'mg/sa', 'mg/dk', 'mL', 'mL/kg', 'mEq', '%'];
 
 export default function MedicationForm({
   step,
@@ -15,6 +16,7 @@ export default function MedicationForm({
   detachedDrugNote,
   setDetachedDrugNote,
   onConfirmClock,
+  onApplyMedication,
 }) {
   const activeMedicationPhases = MEDICATION_PHASES[step] || [];
   const visibleMedications = medications
@@ -30,7 +32,9 @@ export default function MedicationForm({
     <>
       <div className="idame-medication-list">
         {visibleMedications.map(({ item, index }) => {
-          const ev = item.drug && Number(item.dose) > 0 ? evaluateDose(item, patient) : null;
+          const parsedDose = parseLocalizedNumber(item.dose);
+          const input = medicationInput({ ...item, dose: parsedDose }, Number(patient.weight));
+          const ev = item.drug && parsedDose > 0 ? evaluateDose({ ...item, dose: parsedDose }, patient) : null;
           return (
             <div className="idame-medication-row" key={`medication-${index}`}>
               <label>İlaç
@@ -94,12 +98,13 @@ export default function MedicationForm({
                 className={`idame-confirm ${item.confirmed ? 'done' : ''}`}
                 aria-label="Dozu onayla ve uygula"
                 title="Dozu onayla ve uygula"
-                disabled={!item.drug || !(parseLocalizedNumber(item.dose) > 0)}
+                disabled={item.confirmed || !input.valid}
                 onClick={() => {
                   applyClick();
-                  const parsedDose = parseLocalizedNumber(item.dose);
                   const appliedAt = onConfirmClock();
-                  setMedications((previous) => previous.map((entry, entryIndex) => entryIndex === index ? { ...entry, dose: String(parsedDose), confirmed: true, appliedAt } : entry));
+                  const applied = { ...item, dose: String(parsedDose), confirmed: true, appliedAt, applicationId: newAdministrationId() };
+                  if (!onApplyMedication(applied)) return;
+                  setMedications((previous) => previous.map((entry, entryIndex) => entryIndex === index ? applied : entry));
                 }}
               >
                 <Check size={17} />
@@ -116,6 +121,8 @@ export default function MedicationForm({
               >
                 <Trash2 size={16} />
               </button>
+              {item.drug && parsedDose > 0 && !input.valid && <p className="idame-live-dose unit" role="status">{input.reason}</p>}
+              {input.kind === 'record-only' && <p className="idame-device-note">Bu ilaç yalnızca eğitim kaydına eklenir. Fizyolojik modeli bulunmuyor.</p>}
               {ev && <div className={`idame-live-dose ${ev.status}`}>{item.confirmed ? '✔ Uygulandı · ' : '⏳ Önizleme, henüz uygulanmadı (✓ ile onayla) · '}{ev.text}</div>}
             </div>
           );
