@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSettings } from '../../settings.js';
-import { createAcilPhysio, acilGive, acilStep, volumeDeficitEstimate } from '../../acilPhysio.js';
+import { createAcilPhysio, acilGive, acilStep, volumeDeficitEstimate, previewAcilVentilation } from '../../acilPhysio.js';
 import { giveFluid, startRecruitment } from '../../engines/physio/engine.js';
 import { convert } from '../../DrugKnowledge.js';
 import { sting as stingFx, chime, applyClick, tickClick, getAudio } from '../../monitorSound.js';
@@ -29,6 +29,7 @@ export function useAcilSim({ isActive, audioMuted }) {
   const acilPhysioRef = useRef(null);
   const acilAbsRef = useRef(null);
   const [ventMech, setVentMech] = useState(null);
+  const [ventPreview, setVentPreview] = useState(null);
   const scenarioRunRef = useRef(0);
   const vitalsRef = useRef(vitals);
   useEffect(() => { vitalsRef.current = vitals; }, [vitals]);
@@ -276,6 +277,7 @@ export function useAcilSim({ isActive, audioMuted }) {
     setSimulationTimeMs(0);
     setSimulationPaused(false);
     setSimulationSpeed(1);
+    acilPhysioRef.current = null;
     setCurrentScenarioIndex(idx);
     setScenarioStarted(false);
     setScenarioFinished(false);
@@ -656,13 +658,17 @@ export function useAcilSim({ isActive, audioMuted }) {
     }
   };
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setVentPreview(previewAcilVentilation(acilPhysioRef.current, ventSettings)));
+    return () => cancelAnimationFrame(frame);
+  }, [ventSettings, ventMech]);
   const recruitVent = (seconds) => { if (acilPhysioRef.current) startRecruitment(acilPhysioRef.current.sim, seconds); };
 
   return {
     totalScenarios: CLINICAL_SCENARIOS.length,
     currentScenarioIndex, currentScenario, filteredScenarios, clinicalContext,
     scenarioSearchQuery, setScenarioSearchQuery,
-    scenarioStarted, scenarioFinished, vitals, ventMech, ventSettings, setVentSettings,
+    scenarioStarted, scenarioFinished, vitals, ventMech: ventPreview ? { ...ventMech, ...ventPreview } : ventMech, ventSettings, setVentSettings,
     ventSettingsOpen, setVentSettingsOpen, acuteRespiratoryState,
     bloodGasSamples, displayedBloodGas, latestBloodGasSample, simulatedRbcUnits,
     upperQuickActionsOpen, setUpperQuickActionsOpen, lowerQuickActionsOpen, setLowerQuickActionsOpen,

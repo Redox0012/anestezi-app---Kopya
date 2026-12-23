@@ -1,4 +1,5 @@
 import { ageYears } from '../../DrugKnowledge.js';
+import { isMale } from '../../utils/clinicalText.js';
 
 export const STEPS = [
   { id: 'anamnesis', label: 'Anamnez' },
@@ -60,7 +61,7 @@ export const INTENTS = [
 export const defaultVentSettings = (patient) => {
   const age = ageYears(patient.age);
   const rate = age < 1 ? 32 : age < 5 ? 24 : age < 12 ? 18 : 12;
-  const male = /erkek|male|^[em]$/i.test(String(patient.sex || '').trim());
+  const male = isMale(patient.sex);
   const weight = age < 12 ? patient.weight : Math.max(40, (male ? 50 : 45.5) + 0.91 * (patient.height - 152.4));
   return { mode: 'VCV', rate, vt: Math.round(weight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2 };
 };

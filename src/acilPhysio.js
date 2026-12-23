@@ -1,8 +1,9 @@
 // Acil simülasyonu için fizyolojik "ilaç ve ventilatör katmanı".
 // Senaryonun yazılı patolojisi (hedef vitaller) aynen korunur; ilaçların ve ventilatör ayarlarının etkisi
 // fizyoloji motorundan hesaplanır ve senaryo hedeflerine fark (ofset) olarak eklenir.
-import { createPhysio, step, giveDrug, giveFluid, setInputs, snapshot, setVolatile, solveExtraShunt } from './engines/physio/engine.js';
+import { createPhysio, step, giveDrug, giveFluid, setInputs, snapshot, setVolatile, solveExtraShunt, previewVentilation } from './engines/physio/engine.js';
 import { resolveDrug } from './engines/physio/drugs.js';
+import { ventilatorInputs } from './engines/physio/ventilatorInputs.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const FLUID = /ringer|plasmalyte|salin|nacl|kristaloid|izotonik/i;
@@ -10,11 +11,11 @@ const COLLOID = /albumin|jelatin|kolloid|hes\b/i;
 const BLOOD = /eritrosit|kan ürün|suspansiyon|prbc|tam kan|\btdp\b|\bffp\b|taze donmuş plazma|plazma|trombosit/i;
 
 function applyVent(sim, vent) {
-  const peep = Number(vent.peep) || 0;
-  setInputs(sim, {
-    mode: vent.mode, rate: Number(vent.rate) || 12, vt: Number(vent.vt) || 450, peep,
-    fio2: (Number(vent.fio2) || 50) / 100, ie: Number(vent.ie) || 2, pInsp: Math.max(0, (Number(vent.inspiratoryPressure) || 15) - peep), device: 'ETT',
-  });
+  setInputs(sim, ventilatorInputs(vent));
+}
+
+export function previewAcilVentilation(acil, vent) {
+  return acil ? previewVentilation(acil.sim, ventilatorInputs(vent)) : null;
 }
 
 export function createAcilPhysio(scenario, vent, run) {

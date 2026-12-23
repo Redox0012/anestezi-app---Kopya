@@ -243,11 +243,11 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
 
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
-    if (step !== 'review') { reviewedRef.current = null; return; }
-    if (reviewedRef.current === caseIndex) return;
-    reviewedRef.current = caseIndex;
+    if (step !== 'review') { return; }
+    if (reviewedRef.current === runKey) return;
+    reviewedRef.current = runKey;
     recordResult({ mode: 'idame', caseId: CASES[caseIndex].id, title: CASES[caseIndex].title, score: overallTrainingScore, seconds: Math.round(simulationClockRef.current / 1000), missed: checks.filter((c) => !c.complete).map((c) => c.label).slice(0, 4) });
-  }, [step, caseIndex]);
+  }, [step, caseIndex, runKey]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   const onConfirmClock = () => {
@@ -263,7 +263,7 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
     </div>
   );
 
-  const medFormProps = { step, patient, medications, setMedications, detachedDrugNote, setDetachedDrugNote, onConfirmClock };
+  const medFormProps = { step, patient, medications, setMedications, detachedDrugNote, setDetachedDrugNote, onConfirmClock, onApplyMedication: physio.applyMedication };
 
   return (
     <div className="idame-page">

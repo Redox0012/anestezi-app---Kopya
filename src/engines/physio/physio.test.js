@@ -109,7 +109,7 @@ test('KOAH/bronkospazmda yüksek solunum hızı oto-PEEP ve basınç artışı y
 test('alerji kuralları: yumurta/soya → propofol, aile MH → uçucu ajan, antikoagülan → spinal', () => {
   const egg = parseTags({ allergy: 'Yumurta alerjisi: çocukken kızarıklık ve nefes darlığı.' });
   const p = assessDrug(egg, 'Propofol');
-  assert.equal(p[0].level, 'contra'); assert.equal(p[0].reaction.kind, 'anaphylaxis'); assert.ok(p[0].teach.includes('kılavuz'));
+  assert.equal(p[0].level, 'caution'); assert.equal(p[0].reaction, undefined); assert.ok(p[0].teach.includes('rehberi'));
   assert.equal(assessDrug(egg, 'Etomidat').length, 0);
   assert.equal(assessDrug(parseTags({ allergy: 'Bilinen alerji yok.' }), 'Propofol').length, 0);
   const mh = parseTags({ history: 'Ailede malign hipertermi şüphesi: amca ameliyatta yüksek ateş' });
