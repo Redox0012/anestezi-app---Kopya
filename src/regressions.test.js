@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convert, evaluateDose } from './DrugKnowledge.js';
-import { deriveAnestheticPharmacodynamics } from './engines/PharmacologyEngine.js';
-import { buildPatient } from './engines/physio/patient.js';
-import { parseTags } from './engines/physio/risk.js';
-import { createPhysio, setInputs, setVolatile, step } from './engines/physio/engine.js';
+import { deriveAnestheticPharmacodynamics, buildPatient, parseTags, createPhysio, setInputs, setVolatile, step } from './engines/physio/index.js';
 import { createAcilPhysio, acilGive } from './acilPhysio.js';
 import { infusionMgPerMin } from './useIdamePhysio.js';
 import { createAcuteVentSettings, doseSimulationBand } from './utils/acilHelpers.js';
@@ -36,7 +33,7 @@ test('evaluateDose keeps toxic status for neostigmine overdose and avoids lethal
   assert.doesNotMatch(para.text, /ÖLÜMCÜL DÜZEYDE/);
 });
 
-test('PharmacologyEngine separates norepinephrine from epinephrine and does not double-count neostigmine', () => {
+test('teaching response separates norepinephrine from epinephrine and does not double-count neostigmine', () => {
   const now = 60000;
   const nor = deriveAnestheticPharmacodynamics([{ drugId: 'norepinephrine', group: 'vaso', strength: 1, startedAt: 0 }], now);
   assert.ok(nor.alphaTone > 0);
