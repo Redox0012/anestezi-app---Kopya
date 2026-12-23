@@ -339,3 +339,131 @@
 .workspace--settings .glass-card[data-section="Veriler"] { border-top-color: #d89cb6 !important; }
 .workspace--guide .dg-detail { border-top: 3px solid #68c5bb; }
 .workspace--guide .dg-hero { border-top: 3px solid #8c9ad3; }
+
+/* Daha sakin yüzeyler ve okunaklı metinler */
+.app-shell[data-active-workspace=acil] {
+  --shell-paper: #c6d5e8; --shell-glow: #c9c7e3; --shell-warm: #b9d7d4;
+}
+.app-shell[data-active-workspace=profile] {
+  --shell-paper: #d1c8e5; --shell-glow: #e4c8bb; --shell-warm: #bedbd0;
+}
+.app-shell[data-active-workspace=settings] {
+  --shell-paper: #c6d2e5; --shell-glow: #d1c7e6; --shell-warm: #e3d0b5;
+}
+.workspace {
+  --ws-ink: #1d2d45; --ws-muted: #40526b;
+}
+.workspace--profile .ws-banner {
+  background: linear-gradient(115deg,#dcd0ee,#efd4c3 58%,#cbe4d9);
+}
+.workspace--settings .ws-banner {
+  background: linear-gradient(115deg,#c9d9ef,#dcd1eb 54%,#efd9b9);
+}
+.ws-banner::before {
+  background: radial-gradient(circle at 88% 20%,#ffffff38,transparent 28%),
+    radial-gradient(#53648a24 1px,transparent 1px) 0 0 / 19px 19px;
+}
+.ws-icon, .ws-art { background: #e8eaf180; border-color: #aab9d1; }
+.workspace--acil .case-panel {
+  background: linear-gradient(155deg,#dce8f5,#c8daf0 72%,#d0d1eb) !important;
+}
+.workspace--acil .patient-panel {
+  background: linear-gradient(145deg,#dcebe7,#c0ded4 65%,#c8d9ed) !important;
+}
+.workspace--acil .action-panel, .workspace--acil .acil-debrief {
+  background: linear-gradient(145deg,#e0ddf0,#ccd4ec 68%,#c5dce9) !important;
+}
+.workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief) {
+  --panel-ink: #20334d; --panel-muted: #40546b; color: var(--panel-ink);
+}
+.workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief)
+  :where([class*="text-slate-"],[class*="text-emerald-"],[class*="text-amber-"],[class*="text-cyan-"],[class*="text-teal-"],[class*="text-violet-"],[class*="text-sky-"]) {
+  color: var(--panel-ink);
+}
+.workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief)
+  :is(.text-slate-400,.text-slate-500,.text-slate-300) { color: var(--panel-muted); }
+.workspace--acil .case-panel :is(.text-emerald-400,.text-emerald-100,.text-emerald-300) { color: #204e8c; }
+.workspace--acil .patient-panel :is(.text-amber-400,.text-amber-100,.text-amber-300) { color: #175c50; }
+.workspace--acil .action-panel :is(.text-cyan-400,.text-cyan-300,.text-cyan-200) { color: #284d91; }
+.workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief)
+  :where([class*="text-rose-"]) { color: #922440; }
+.workspace--acil :is(.patient-panel,.action-panel,.acil-debrief)
+  :where([class*="bg-amber-500"],[class*="bg-amber-950"]) { color: #70440e; }
+.workspace--acil .acil-debrief :where([class*="text-amber-"]) { color: #70440e; }
+.workspace--acil .acil-debrief :where([class*="text-emerald-"]) { color: #185c49; }
+.workspace--acil :is(.case-panel,.patient-panel,.action-panel)
+  :where([class*="bg-slate-950"],[class*="bg-slate-900"],[class*="bg-emerald-950"],[class*="bg-amber-950"]) {
+  background: #dce6f2 !important; border-color: #aebfd5 !important;
+}
+.workspace--acil .case-panel button[class*="bg-emerald-500"] {
+  background: linear-gradient(110deg,#b9d3f1,#c9c1e9) !important; border-color: #6790c8 !important;
+}
+.workspace--acil .scenario-search, .workspace--acil .scenario-random-button,
+.workspace--acil .action-panel :is(input,select,textarea) {
+  background: #e3eaf3 !important; color: #20334d !important; border-color: #a7bbd2 !important;
+}
+.workspace--acil .scenario-search input { background: transparent !important; }
+.workspace--acil .scenario-search input::placeholder { color: #455a71; }
+.workspace--acil .acil-debrief [class*="bg-gradient-to-br"] {
+  background: linear-gradient(135deg,#dce3f1,#c6d2e8) !important;
+}
+.workspace--acil .acil-debrief :where([class*="bg-slate-950"],[class*="bg-slate-900"]) {
+  background: #d9e2ee !important;
+}
+.workspace--profile .glass-card {
+  background: linear-gradient(145deg,#e4dced,#d6cbe9 65%,#e8d5c9) !important;
+}
+.workspace--profile .stat-tile { background: linear-gradient(145deg,#d9cbea,#c6b5e3) !important; }
+.workspace--profile .stat-tile[data-stat="Tamamlanan"] { background: linear-gradient(145deg,#d0e2f3,#b8cee8) !important; }
+.workspace--profile .stat-tile[data-stat="Ortalama"] { background: linear-gradient(145deg,#cee8dc,#b5d7c8) !important; }
+.workspace--profile .stat-tile[data-stat="En iyi"] { background: linear-gradient(145deg,#efdfb9,#dfc58e) !important; }
+.workspace--profile .stat-tile[data-stat="Günlük seri"] { background: linear-gradient(145deg,#efd4c3,#dfb6a4) !important; }
+.workspace--profile .glass-card > div:first-child[class*="from-cyan"] {
+  background: linear-gradient(110deg,#d0c1e6,#ebcdb9 65%,#c7dfd2) !important;
+}
+.workspace--profile .glass-card input { background: #e4dfed !important; }
+.workspace--settings .glass-card { background: linear-gradient(135deg,#dce5f0,#c8d8eb) !important; }
+.workspace--settings .glass-card[data-section="Monitör sesleri"] { background: linear-gradient(135deg,#e0d7ed,#cfc0e4) !important; }
+.workspace--settings .glass-card[data-section="Alarmlar"] { background: linear-gradient(135deg,#ebddc5,#dfc6a9) !important; }
+.workspace--settings .glass-card[data-section="Simülasyon ve görünüm"] { background: linear-gradient(135deg,#d3e7df,#bcd8cc) !important; }
+.workspace--settings .glass-card[data-section="Veriler"] { background: linear-gradient(135deg,#e7d3df,#d2c5e3) !important; }
+.workspace:is(.workspace--profile,.workspace--settings)
+  :where([class*="text-slate-"],[class*="text-cyan-"],[class*="text-violet-"],[class*="text-emerald-"],[class*="text-amber-"],[class*="text-orange-"]) {
+  color: #273b54;
+}
+.workspace:is(.workspace--profile,.workspace--settings) :is(.text-slate-400,.text-slate-500) { color: #40526b; }
+.workspace--profile .stat-tile :is(svg,div) { color: #503579; }
+.workspace--profile .stat-tile[data-stat="Tamamlanan"] :is(svg,div) { color: #204b7c; }
+.workspace--profile .stat-tile[data-stat="Ortalama"] :is(svg,div) { color: #18563f; }
+.workspace--profile .stat-tile[data-stat="En iyi"] :is(svg,div) { color: #704309; }
+.workspace--profile .stat-tile[data-stat="Günlük seri"] :is(svg,div) { color: #763619; }
+.workspace--guide .dg-sub, .workspace--guide .dg-item span span,
+.workspace--guide .dg-tile i, .workspace--guide .dg-sec h4,
+.workspace--guide .dg-foot, .workspace--guide .dg-chip:not(.on) { color: #acbbce; }
+.workspace--guide .dg-search input::placeholder { color: #a5b4c7; }
+.workspace--guide .dg-fav:not(.on) { color: #a5b4c7; }
+.workspace--guide .dg-sec.warn h4 { color: #fda4af; }
+.workspace--guide .dg-tile.dose i { color: #f6ce91; }
+
+/* İç içe ilaç seçici ve durum etiketleri */
+.workspace--acil .action-panel .dp-trigger {
+  background: linear-gradient(110deg,#293c56,#383658); color: #f1f5fb; border-color: #7088ab;
+}
+.workspace--acil .action-panel .dp-panel { color-scheme: dark; }
+.workspace--acil .action-panel .dp-panel .dp-search input {
+  background: transparent !important; color: #f1f5fb !important; border-color: transparent !important;
+}
+.workspace--acil .action-panel .dp-search input::placeholder, .workspace--acil .dp-foot { color: #a5b4c7; }
+.workspace--acil .action-panel .dp-dose {
+  background: #dcd0ed; color: #543579; border-color: #b7a2d2;
+}
+.workspace:is(.workspace--profile,.workspace--settings) :where([class*="text-rose-"]) { color: #8d2440; }
+.workspace--profile .glass-card li .text-emerald-300 { color: #18563f; }
+.workspace--profile .glass-card li .text-amber-300 { color: #704309; }
+.workspace--profile .glass-card li .text-rose-300 { color: #8d2440; }
+.workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief) [class*="text-[9px]"],
+.workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief) [class*="text-[10px]"] {
+  font-size: .75rem;
+}
+.workspace--profile [class*="text-[11px]"], .workspace--settings [class*="text-[11px]"],
+.workspace--guide .dg-foot { font-size: .75rem; }
