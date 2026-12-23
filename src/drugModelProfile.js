@@ -1,6 +1,6 @@
 // Motorun kendi farmakokinetiğinden ilaç profili: etki bölgesi zirve zamanı ve etkinin yarıya inme süresi.
-import { createPhysio, giveDrug, step } from './engines/physio/engine.js';
-import { resolveDrug } from './engines/physio/drugs.js';
+import { createPhysio, giveDrug, step } from './engines/physio/index.js';
+import { resolveDrug } from './engines/physio/index.js';
 
 // 75 kg sağlıklı erişkin için tipik bolus (mg)
 const STD_MG = {
