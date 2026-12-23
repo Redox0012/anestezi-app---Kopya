@@ -9,7 +9,7 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 function Section({ icon: Icon, title, hint, children }) {
   return (
-    <section className="glass-card p-5 md:p-6">
+    <section data-section={title} className="glass-card p-5 md:p-6">
       <div className="mb-4 flex items-start gap-3">
         <Icon className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" aria-hidden="true" />
         <div>

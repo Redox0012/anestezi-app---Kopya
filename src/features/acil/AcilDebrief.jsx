@@ -24,7 +24,7 @@ export default function AcilDebrief({
   handoffProps,
 }) {
   return (
-    <div className="lg:col-span-12 bg-slate-900 border-2 border-emerald-400/60 rounded-2xl p-5 md:p-6 shadow-2xl relative space-y-6 overflow-hidden">
+    <div className="acil-debrief lg:col-span-12 bg-slate-900 border-2 border-emerald-400/60 rounded-2xl p-5 md:p-6 shadow-2xl relative space-y-6 overflow-hidden">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div className="flex items-center space-x-3">
           <div className="p-3 bg-gradient-to-br from-emerald-400/25 to-cyan-500/20 text-emerald-300 rounded-xl border border-emerald-400/40 shadow-lg shadow-emerald-950/30">

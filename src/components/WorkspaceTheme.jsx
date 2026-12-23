@@ -40,14 +40,14 @@ export default function WorkspaceTheme({ variant, children }) {
   const { icon: Icon, eyebrow, title, description } = WORKSPACES[variant];
   return (
     <div className={`workspace workspace--${variant}`}>
-      <header className="ws-banner">
+      {variant !== 'acil' && variant !== 'guide' && <header className="ws-banner">
         <div className="ws-banner-copy">
           <div className="ws-eyebrow"><span className="ws-icon"><Icon size={17} /></span>{eyebrow}</div>
           <h2>{title}</h2>
           <p>{description}</p>
         </div>
         <div className="ws-art"><WorkspaceArtwork variant={variant} /></div>
-      </header>
+      </header>}
       <div className="ws-content">{children}</div>
     </div>
   );

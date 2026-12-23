@@ -64,7 +64,7 @@ export default function ProfileTab() {
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5">
           {stats.map(([Icon, label, value, color]) => (
-            <div key={label} className="stat-tile">
+            <div key={label} data-stat={label} className="stat-tile">
               <Icon className={`w-5 h-5 ${color}`} />
               <div className={`mt-2 text-2xl font-black ${color}`}>{value}</div>
               <div className="text-[11px] text-slate-400">{label}</div>
