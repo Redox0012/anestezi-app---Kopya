@@ -4,6 +4,23 @@ import { ANESTHESIA_DRUG_CABINET } from '../../data/drugCabinet.js';
 import { QUICK_ACTION_GROUPS } from '../../data/acilScenarios.js';
 import { categoryIcon } from '../../utils/acilHelpers.js';
 
+const UNIT_OPTIONS = ['mg', 'mcg', 'mL', 'mEq', 'g', 'IU', 'mcg/kg/dk', 'mg/kg/sa', 'mg/sa', '%'];
+
+const GROUP_META = [
+  { key: 'airway', title: 'Havayolu & Ventilasyon', panel: 'bg-violet-950/20 border-violet-500/30', summary: 'text-violet-300', btn: 'hover:bg-violet-900/50 text-violet-300 border-violet-500/30' },
+  { key: 'gasAndPhysical', title: 'Gazlar, Pozisyon & Fiziksel Müdahale', panel: 'bg-sky-950/20 border-sky-500/30', summary: 'text-sky-300', btn: 'hover:bg-sky-900/50 text-sky-300 border-sky-500/30' },
+  { key: 'hemorrhageAndResus', title: 'Kanama, Volüm & Transfüzyon', panel: 'bg-rose-950/20 border-rose-500/30', summary: 'text-rose-300', btn: 'hover:bg-rose-900/50 text-rose-300 border-rose-500/30' },
+  { key: 'emergencyEquipment', title: 'Resüsitasyon & Defibrilasyon', panel: 'bg-amber-950/20 border-amber-500/30', summary: 'text-amber-300', btn: 'hover:bg-amber-900/50 text-amber-300 border-amber-500/30' },
+];
+
+const GROUP_LABEL = {
+  airway: 'Havayolu',
+  gasAndPhysical: 'Gaz / Pozisyon',
+  hemorrhageAndResus: 'Kanama / Sıvı',
+  emergencyEquipment: 'Resüsitasyon',
+  scenario: 'Vaka Özel',
+};
+
 export default function DrugCabinetForm({
   doseInfo,
   scenario,
@@ -22,13 +39,10 @@ export default function DrugCabinetForm({
   drugUnitInput,
   setDrugUnitInput,
   onApplyCabinetDrug,
-  upperQuickActionsOpen,
-  setUpperQuickActionsOpen,
-  lowerQuickActionsOpen,
-  setLowerQuickActionsOpen,
+  quickOpen,
+  setQuickOpen,
   onApplyQuickAction,
   simulatedRbcUnits,
-  onSimulateRbcUnit,
   customCommandInput,
   setCustomCommandInput,
   onApplyCustomCommand,
@@ -37,14 +51,19 @@ export default function DrugCabinetForm({
   onPickDrugFromSearch,
   logMessages,
 }) {
+  const toggleGroup = (key) => setQuickOpen((prev) => ({ ...prev, [key]: !prev[key] }));
+  const unitChoices = UNIT_OPTIONS.includes(selectedCabinetDrug.defaultUnit)
+    ? UNIT_OPTIONS
+    : [...UNIT_OPTIONS, selectedCabinetDrug.defaultUnit];
+
   return (
     <div className="action-panel bg-slate-900/90 rounded-2xl border border-slate-800 p-4 shadow-xl flex-1 flex flex-col justify-between backdrop-blur-md">
       <div>
-        <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
+        <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-800 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Syringe className="w-4 h-4 text-cyan-400" />
             <span className="text-xs font-black uppercase tracking-wider text-slate-100">
-              Anestezi İlaç Dolabı & Dozaj Yönetimi
+              Anestezi İlaç Dolabı & Doğrudan Müdahaleler
             </span>
           </div>
 
@@ -59,7 +78,7 @@ export default function DrugCabinetForm({
               }`}
             >
               <HelpCircle className="w-4 h-4" />
-              <span>{consultationUsed ? 'Görüş Alındı' : 'Acil Uzman Görüşü Al (1 Hak)'}</span>
+              <span>{consultationUsed ? 'İpucu Açıldı' : 'Vaka İpucu (1 Hak)'}</span>
             </button>
             <button
               type="button"
@@ -76,7 +95,7 @@ export default function DrugCabinetForm({
           <div className="mb-3 bg-amber-500/10 border border-amber-500/40 p-3 rounded-xl text-xs text-amber-200 flex items-start space-x-2">
             <Zap className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <span className="font-extrabold text-amber-400 block">Vaka İpucu (simülasyon içi, uzman bağlantısı değildir):</span>
+              <span className="font-extrabold text-amber-400 block">Vaka İpucu:</span>
               {consultationMessage}
             </div>
           </div>
@@ -116,28 +135,21 @@ export default function DrugCabinetForm({
                 onChange={(e) => setDrugUnitInput(e.target.value)}
                 className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400 font-bold"
               >
-                <option value="mg">mg</option>
-                <option value="mcg">mcg</option>
-                <option value="mL">mL</option>
-                <option value="mEq">mEq</option>
-                <option value="g">g</option>
-                {!['mg', 'mcg', 'mL', 'mEq', 'g'].includes(selectedCabinetDrug.defaultUnit) && (
-                  <option value={selectedCabinetDrug.defaultUnit}>{selectedCabinetDrug.defaultUnit}</option>
-                )}
+                {unitChoices.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
+          <div className="flex items-center justify-between pt-1 gap-2">
             <span className="text-[10px] text-slate-500 font-medium truncate">
-              {Number.isFinite(selectedCabinetDrug.recPerKg)
-                ? `Önerilen Doz: ~${Math.round(selectedCabinetDrug.recPerKg * (scenario.patient.weight || 70))} ${selectedCabinetDrug.defaultUnit}`
-                : 'Doz önerisi verilmez · kurum protokolünü doğrulayın'}
+              {Number.isFinite(selectedCabinetDrug.recPerKg) && selectedCabinetDrug.recPerKg > 0
+                ? `Referans: ~${(selectedCabinetDrug.recPerKg * (scenario.patient.weight || 70)) < 1 ? (selectedCabinetDrug.recPerKg * (scenario.patient.weight || 70)).toFixed(2) : Math.round(selectedCabinetDrug.recPerKg * (scenario.patient.weight || 70))} ${selectedCabinetDrug.defaultUnit}`
+                : 'Klinik doz ve birimi kontrol ederek uygula'}
             </span>
             <button
               type="submit"
               disabled={!scenarioStarted || scenarioFinished}
-              className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-emerald-400 text-slate-950 font-black rounded-lg text-xs shadow-md hover:brightness-110 transition-all flex items-center space-x-1.5 uppercase tracking-wider"
+              className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-emerald-400 text-slate-950 font-black rounded-lg text-xs shadow-md hover:brightness-110 transition-all flex items-center space-x-1.5 uppercase tracking-wider shrink-0"
             >
               <Syringe className="w-3.5 h-3.5" />
               <span>İlacı Uygula</span>
@@ -147,89 +159,51 @@ export default function DrugCabinetForm({
 
         <div className="mb-3 space-y-2">
           <span className="text-[10px] font-black uppercase text-slate-400 block tracking-wider">
-            Hızlı Müdahaleler <span className="font-medium normal-case tracking-normal text-slate-500">· üst ve alt satırlar ayrı açılır/kapanır</span>
+            Hızlı Müdahaleler <span className="font-medium normal-case tracking-normal text-slate-500">· tümü hastayı doğrudan etkiler</span>
           </span>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <details open={upperQuickActionsOpen} className="bg-violet-950/20 p-2 rounded-xl border border-violet-500/30">
-              <summary onClick={(event) => { event.preventDefault(); setUpperQuickActionsOpen((open) => !open); }} className="cursor-pointer list-none text-[9px] font-black uppercase text-violet-300 tracking-wider">
-                Havayolu & Ventilatör <span className="ml-1 font-medium normal-case text-slate-500">· komutları aç</span>
-              </summary>
-              <div className="flex flex-wrap gap-1">
-                {QUICK_ACTION_GROUPS.airway.map((item) => (
-                  <button
-                    key={item.label}
-                    disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
-                    className="px-2.5 py-1 bg-slate-950 hover:bg-violet-900/50 text-violet-300 border border-violet-500/30 rounded text-[11px] font-bold transition-all"
-                  >
-                    + {item.label}
-                  </button>
-                ))}
-              </div>
-            </details>
+            {GROUP_META.map(({ key, title, panel, summary, btn }) => (
+              <details key={key} open={!!quickOpen[key]} className={`p-2 rounded-xl border ${panel}`}>
+                <summary onClick={(event) => { event.preventDefault(); toggleGroup(key); }} className={`cursor-pointer list-none text-[9px] font-black uppercase tracking-wider mb-1 ${summary}`}>
+                  {title}
+                </summary>
+                <div className="flex flex-wrap gap-1">
+                  {(QUICK_ACTION_GROUPS[key] || []).map((item) => (
+                    <button
+                      key={item.id || item.label}
+                      type="button"
+                      disabled={!scenarioStarted || scenarioFinished}
+                      onClick={() => onApplyQuickAction(item.label, item.keywords, item.id)}
+                      className={`px-2.5 py-1 bg-slate-950 border rounded text-[11px] font-bold transition-all disabled:opacity-40 ${btn}`}
+                    >
+                      + {item.label}{item.id === 'rbc_unit' && simulatedRbcUnits > 0 ? ` · ${simulatedRbcUnits} ünite` : ''}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            ))}
 
-            <details open={upperQuickActionsOpen} className="bg-sky-950/20 p-2 rounded-xl border border-sky-500/30">
-              <summary onClick={(event) => { event.preventDefault(); setUpperQuickActionsOpen((open) => !open); }} className="cursor-pointer list-none text-[9px] font-black uppercase text-sky-300 tracking-wider">
-                Gazlar, Pozisyon & Yeniden Değerlendirme <span className="ml-1 font-medium normal-case text-slate-500">· komutları aç</span>
-              </summary>
-              <div className="flex flex-wrap gap-1">
-                {QUICK_ACTION_GROUPS.gasAndReassessment.map((item) => (
-                  <button
-                    key={item.label}
-                    disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
-                    className="px-2.5 py-1 bg-slate-950 hover:bg-sky-900/50 text-sky-300 border border-sky-500/30 rounded text-[11px] font-bold transition-all"
-                  >
-                    + {item.label}
-                  </button>
-                ))}
-              </div>
-            </details>
-
-            <details open={lowerQuickActionsOpen} className="bg-rose-950/20 p-2 rounded-xl border border-rose-500/30">
-              <summary onClick={(event) => { event.preventDefault(); setLowerQuickActionsOpen((open) => !open); }} className="cursor-pointer list-none text-[9px] font-black uppercase text-rose-300 tracking-wider">
-                Kanama & Kan Bankası Koordinasyonu <span className="ml-1 font-medium normal-case text-slate-500">· komutları aç</span>
-              </summary>
-              <div className="flex flex-wrap gap-1">
-                {QUICK_ACTION_GROUPS.hemorrhage.map((item) => (
-                  <button
-                    key={item.label}
-                    disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
-                    className="px-2.5 py-1 bg-slate-950 hover:bg-rose-900/50 text-rose-300 border border-rose-500/30 rounded text-[11px] font-bold transition-all"
-                  >
-                    + {item.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={!scenarioStarted || scenarioFinished || scenario.id !== 'massive_hemorrhage'}
-                  onClick={onSimulateRbcUnit}
-                  className="px-2.5 py-1 bg-slate-950 hover:bg-rose-900/50 text-rose-200 border border-rose-400/50 rounded text-[11px] font-bold transition-all disabled:opacity-40"
-                >
-                  + Ekip Kararıyla 1 Ünite Eritrosit (sim.){simulatedRbcUnits > 0 ? ` · ${simulatedRbcUnits} ünite` : ''}
-                </button>
-              </div>
-            </details>
-
-            <details open={lowerQuickActionsOpen} className="transfusion-reactions bg-orange-950/20 p-2 rounded-xl border border-orange-500/30">
-              <summary onClick={(event) => { event.preventDefault(); setLowerQuickActionsOpen((open) => !open); }} className="transfusion-reactions-summary cursor-pointer list-none text-[9px] font-black uppercase text-orange-300 tracking-wider">
-                Transfüzyon Reaksiyonu & Güvenlik <span className="transfusion-reactions-hint ml-1 font-medium normal-case text-slate-500">· komutları aç</span>
-              </summary>
-              <div className="flex flex-wrap gap-1">
-                {QUICK_ACTION_GROUPS.transfusion.map((item) => (
-                  <button
-                    key={item.label}
-                    disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
-                    className="transfusion-reaction-button px-2.5 py-1 bg-slate-950 hover:bg-orange-900/50 text-orange-300 border border-orange-500/30 rounded text-[11px] font-bold transition-all"
-                  >
-                    + {item.label}
-                  </button>
-                ))}
-              </div>
-            </details>
+            {Array.isArray(scenario.quickActions) && scenario.quickActions.length > 0 && (
+              <details open className="md:col-span-2 p-2 rounded-xl border bg-emerald-950/20 border-emerald-500/35">
+                <summary className="cursor-pointer list-none text-[9px] font-black uppercase tracking-wider text-emerald-300 mb-1">
+                  Bu Vakaya Özel Müdahaleler
+                </summary>
+                <div className="flex flex-wrap gap-1">
+                  {scenario.quickActions.map((item) => (
+                    <button
+                      key={item.id || item.label}
+                      type="button"
+                      disabled={!scenarioStarted || scenarioFinished}
+                      onClick={() => onApplyQuickAction(item.label, item.keywords, item.id)}
+                      className="px-2.5 py-1 bg-slate-950 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/35 rounded text-[11px] font-bold transition-all disabled:opacity-40"
+                    >
+                      + {item.label}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
           </div>
         </div>
 
@@ -240,7 +214,7 @@ export default function DrugCabinetForm({
               disabled={!scenarioStarted || scenarioFinished}
               value={customCommandInput}
               onChange={(e) => setCustomCommandInput(e.target.value)}
-              placeholder="Hızlı komut ara veya serbest müdahale yaz... (Örn: defibrilatör)"
+              placeholder="İlaç veya müdahale ara… (Örn: adrenalin, iğne, eritrosit, cpap)"
               className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition-all pr-10 font-medium"
             />
             <button
@@ -252,19 +226,16 @@ export default function DrugCabinetForm({
             </button>
           </div>
           {customCommandInput.trim().length > 1 && scenarioStarted && !scenarioFinished && (
-            <div className="mt-2 rounded-xl border border-cyan-500/25 bg-slate-950/80 p-2.5" role="region" aria-label="Eşleşen hızlı komutlar">
+            <div className="mt-2 rounded-xl border border-cyan-500/25 bg-slate-950/80 p-2.5" role="region" aria-label="Arama önerileri">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-cyan-300">
                   <Search className="h-3.5 w-3.5" />
-                  Eşleşen hızlı komutlar
+                  Eşleşen ilaç ve müdahaleler
                 </span>
-                {quickActionSuggestions.length > 0 && (
-                  <span className="text-[9px] text-slate-500">{quickActionSuggestions.length} öneri · seçince simülasyona kaydedilir</span>
-                )}
               </div>
               {drugSuggestions.length > 0 && (
                 <div className="mb-2">
-                  <span className="mb-1 block text-[9px] font-black uppercase tracking-wider text-fuchsia-300">İlaç bulundu · tıkla, ilaç uygulama kısmına aktarılsın</span>
+                  <span className="mb-1 block text-[9px] font-black uppercase tracking-wider text-fuchsia-300">İlaçlar · tıkla ve uygula</span>
                   <div className="flex flex-wrap gap-1.5">
                     {drugSuggestions.map((d) => (
                       <button key={d.id} type="button" onClick={() => onPickDrugFromSearch(d)} className="drug-pick-chip">
@@ -282,25 +253,21 @@ export default function DrugCabinetForm({
                       type="button"
                       disabled={!scenarioStarted || scenarioFinished}
                       onClick={() => {
-                        onApplyQuickAction(item.label, item.keywords);
+                        onApplyQuickAction(item.label, item.keywords, item.id);
                         setCustomCommandInput('');
                       }}
                       className="flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1.5 text-left text-[11px] font-bold text-cyan-100 transition hover:border-cyan-400/60 hover:bg-cyan-900/50 disabled:opacity-40"
                     >
                       <span>+ {item.label}</span>
                       <span className="rounded bg-slate-950/70 px-1.5 py-0.5 text-[9px] font-semibold text-slate-400">
-                        {item.group === 'airway' ? 'Havayolu' :
-                          item.group === 'gasAndReassessment' ? 'Gazlar / değerlendirme' :
-                            item.group === 'hemorrhage' ? 'Kanama' :
-                              item.group === 'transfusion' ? 'Transfüzyon' :
-                                item.group === 'emergencyEquipment' ? 'Acil ekipman' : 'Bu vakayla ilgili'}
+                        {GROUP_LABEL[item.group] || 'Müdahale'}
                       </span>
                     </button>
                   ))}
                 </div>
               ) : drugSuggestions.length > 0 ? null : (
                 <p className="text-[11px] leading-relaxed text-slate-400">
-                  Bu aramayla eşleşen bir hızlı komut yok. Enter’a basarak metni simülasyona serbest komut olarak gönderebilirsin.
+                  Eşleşen ilaç veya müdahale yok. Enter’a basarak serbest komut gönderebilirsin.
                 </p>
               )}
             </div>

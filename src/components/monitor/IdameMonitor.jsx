@@ -12,7 +12,9 @@ const useLatest = (value) => {
 const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 const shapes = {
-  ecg: (t) => {
+  ecg: (t, { rhythm = 'sinus' } = {}) => {
+    if (rhythm === 'asystole') return 0.015 * Math.sin(t * Math.PI * 6);
+    if (rhythm === 'vt') return 0.72 * Math.sin(t * Math.PI * 2) + 0.16 * Math.sin(t * Math.PI * 4);
     if (t < 0.1) return 0;
     if (t < 0.2) return 0.1 * Math.sin(((t - 0.1) / 0.1) * Math.PI);
     if (t < 0.27) return 0;
@@ -44,9 +46,9 @@ const shapes = {
   }
 };
 
-function Trace({ kind, color, active, freq, signal, perfusion, obstruction = false }) {
+function Trace({ kind, color, active, freq, signal, perfusion, obstruction = false, rhythm = 'sinus' }) {
   const ref = useRef(null);
-  const latest = useLatest({ freq, signal, perfusion, obstruction });
+  const latest = useLatest({ freq, signal, perfusion, obstruction, rhythm });
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return undefined;
@@ -71,7 +73,7 @@ function Trace({ kind, color, active, freq, signal, perfusion, obstruction = fal
       const live = latest.current;
       phase = (phase + dt * (live.freq / 60)) % 1;
       const pad = 8;
-      const shapeValue = shapes[kind](phase, { obstructive: live.obstruction });
+      const shapeValue = shapes[kind](phase, { obstructive: live.obstruction, rhythm: live.rhythm });
       const amplitude = kind === 'pleth'
         ? Math.max(0.12, Math.min(1, Number(live.signal || 98) / 100) * Math.max(0.18, Math.min(1, Number(live.perfusion || 100) / 100)))
         : kind === 'capno' ? Math.max(0.18, Math.min(1, Number(live.signal || 36) / 40)) : 1;
@@ -111,7 +113,7 @@ const useLive = (target, enabled = true) => {
   return live;
 };
 
-export default function IdameMonitor({ vitals, rr, limits, sensors, lockSensors = false, onToggle, onConnectAll, soundEnabled, setSoundEnabled, etco2Active, stepLabel, title, forceAlarm, extras, ppeak, obstructiveCapno, onOpenVentilatorSettings, synchronized = false }) {
+export default function IdameMonitor({ vitals, rr, limits, sensors, lockSensors = false, onToggle, onConnectAll, soundEnabled, setSoundEnabled, etco2Active, stepLabel, title, forceAlarm, extras, ppeak, obstructiveCapno, onOpenVentilatorSettings, synchronized = false, rhythm = 'sinus' }) {
   const smoothedLive = useLive({ hr: vitals.hr, spo2: vitals.spo2, etco2: vitals.etco2, temp: vitals.temp, rr }, !synchronized);
   // İdame ekranında büyük monitör, mini monitör ve ventilatör aynı simülasyon snapshot'ını gösterir.
   const live = synchronized ? { hr: vitals.hr, spo2: vitals.spo2, etco2: vitals.etco2, temp: vitals.temp, rr } : smoothedLive;
@@ -150,6 +152,8 @@ export default function IdameMonitor({ vitals, rr, limits, sensors, lockSensors 
 
   // ---- alarm önceliği ----
   const alarms = [];
+  if (rhythm === 'asystole') alarms.unshift({ label: 'ASİSTOLİ / ARREST', high: true });
+  else if (rhythm === 'vt') alarms.unshift({ label: 'VENTRİKÜLER TAŞİKARDİ (VT)', high: true });
   if (sensors.spo2 && spo2 < 90) alarms.push({ label: 'SpO₂ DÜŞÜK', high: spo2 < 88 });
   if (sensors.ecg && hr > limits.hr[1]) alarms.push({ label: 'TAŞİKARDİ', high: hr > limits.hr[1] * 1.2 });
   if (sensors.ecg && hr < limits.hr[0]) alarms.push({ label: 'BRADİKARDİ', high: hr < limits.hr[0] * 0.75 });
@@ -240,7 +244,7 @@ export default function IdameMonitor({ vitals, rr, limits, sensors, lockSensors 
       </header>
 
       <div className="mon-grid">
-        <div className="mon-row hr"><Trace kind="ecg" color="#4ade80" active={sensors.ecg} freq={hr} signal={hr} />
+        <div className="mon-row hr"><Trace kind="ecg" color="#4ade80" active={sensors.ecg} freq={rhythm === 'vt' ? Math.max(150, hr) : hr} signal={hr} rhythm={rhythm} />
           <div className="mon-num" style={{ color: '#4ade80' }}><small>HR · bpm</small><strong>{sensors.ecg ? hr : '--'}</strong><HeartPulse className={`mon-heart ${sensors.ecg ? 'beat' : ''}`} size={18} /></div></div>
         <div className="mon-row spo2"><Trace kind="pleth" color="#22d3ee" active={sensors.spo2} freq={hr} signal={spo2} perfusion={vitals.systolic} />
           <div className="mon-num" style={{ color: '#22d3ee' }}><small>SpO₂ · %</small><strong>{sensors.spo2 ? spo2 : '--'}</strong><span className="mon-sub">PR {sensors.spo2 ? hr : '--'}</span></div></div>
