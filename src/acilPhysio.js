@@ -1,10 +1,10 @@
-// Acil simülasyonu için fizyolojik "ilaç ve ventilatör katmanı".
-// Senaryonun yazılı patolojisi (hedef vitaller) korunur; ilaçların, patoloji çözülmesinin ve
-// ventilatör ayarlarının etkisi fizyoloji motorundan hesaplanır ve senaryo hedeflerine yansıtılır.
+// Acil simülasyonu için gerçek fizyolojik ilaç, patoloji ve ventilatör katmanı.
+// Başlangıç değerleri senaryoya göre kalibre edilir; sonrasında FiO₂, PEEP, RR, VT, İ:E,
+// recruitment, ilaçlar, sıvılar ve fiziksel müdahaleler doğrudan hasta motorunu sürer.
 import {
   createPhysio, step, giveDrug, giveFluid, setInputs, snapshot, setVolatile,
   solveExtraShunt, previewVentilation, resolveDrug, ventilatorInputs,
-  parseTags, assessDrug, parseAge, triggerMH, triggerReaction,
+  parseTags, assessDrug, parseAge, triggerMH, triggerReaction, startRecruitment,
 } from './engines/physio/index.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -17,12 +17,17 @@ function applyVent(sim, vent) {
 }
 
 export function previewAcilVentilation(acil, vent) {
-  return acil ? previewVentilation(acil.sim, ventilatorInputs(vent)) : null;
+  if (!acil) return null;
+  return previewVentilation(acil.sim, {
+    ...ventilatorInputs(vent),
+    laryngospasm: (acil.pathology?.lary ?? 0) * 0.28,
+    extraB: acil.extraBBase ?? 0,
+  });
 }
 
 /** Hedef Ppeak'i mevcut ventilatör ayarlarında yakalayacak extraB değerini ikiye bölme ile bulur. */
-function solveExtraB(sim, targetPpeak, vent) {
-  const inp = ventilatorInputs(vent);
+function solveExtraB(sim, targetPpeak, vent, lary = 0) {
+  const inp = { ...ventilatorInputs(vent), laryngospasm: lary * 0.28 };
   const peakAt = (b) => previewVentilation(sim, { ...inp, extraB: b }).ppeak;
   const minPeak = peakAt(0);
   if (targetPpeak <= minPeak) return 0;
@@ -40,6 +45,7 @@ function solveExtraB(sim, targetPpeak, vent) {
 export function createAcilPhysio(scenario, vent, run, clinicalContext = null) {
   const iv = scenario.initialVitals;
   const pt = scenario.patient;
+  const path = scenario.pathology || {};
   const tags = parseTags({
     allergy: clinicalContext?.allergies || pt.allergy,
     history: pt.history,
@@ -53,10 +59,17 @@ export function createAcilPhysio(scenario, vent, run, clinicalContext = null) {
   );
   sim.extra = { tags };
   applyVent(sim, vent);
-  if (iv.bis < 55) setVolatile(sim, 'sevoflurane', 2.0); else if (iv.bis < 75) setVolatile(sim, 'sevoflurane', 1.1);
-  if (iv.tof !== undefined && iv.tof < 60) giveDrug(sim, 'rocuronium', 0.6 * pt.weight);
+
+  // Senaryonun doğal volatil / nöromüsküler başlangıç düzeyi
+  if (Number.isFinite(path.sevoDial)) setVolatile(sim, 'sevoflurane', path.sevoDial);
+  else if (iv.bis < 55) setVolatile(sim, 'sevoflurane', 2.0);
+  else if (iv.bis < 75 && path.kind !== 'opioid_apnea' && path.kind !== 'residual_nmb') setVolatile(sim, 'sevoflurane', 1.1);
+
+  if (path.kind === 'residual_nmb') giveDrug(sim, 'rocuronium', path.rocuroniumMg ?? 0.4 * pt.weight, { sec: 10 });
+  else if (iv.tof !== undefined && iv.tof < 60) giveDrug(sim, 'rocuronium', 0.6 * pt.weight);
+
   setInputs(sim, { refPeep: Number(vent.peep) || 0 });
-  step(sim, iv.tof !== undefined && iv.tof < 60 ? 180 : 900);
+  step(sim, path.nmbSettleSec ?? (path.kind === 'residual_nmb' || (iv.tof !== undefined && iv.tof < 60) ? 1650 : 600));
 
   const acil = {
     sim,
@@ -70,48 +83,96 @@ export function createAcilPhysio(scenario, vent, run, clinicalContext = null) {
     spo2Cal: 0,
     spo2Bias: 0,
     ppeakCal: 0,
+    extraBBase: 0,
+    extraShuntBase: 0,
+    vco2MultBase: 1,
     lastScen: { spo2: iv.spo2, etco2: iv.etco2, ppeak: iv.ppeak },
-    pathology: { lary: 0 },
+    pathology: {
+      lary: 0,
+      vagal: 0,
+      lipidSink: 0,
+      kind: path.kind || scenario.id,
+      bleedMlMin: 0,
+    },
   };
 
-  // Gerçek patolojileri motor içine kalibrasyondan önce tanımla ki hem açılış vitalleri birebir tutsun
-  // hem de spesifik antidot/tedaviler (dantrolen, adrenalin vb.) fizyolojik olarak çalışsın.
-  if (scenario.id === 'mh_crisis') {
-    triggerMH(sim, 0.85);
-    sim.mh.H = 0.65;
-  } else if (scenario.id === 'anaphylaxis') {
-    triggerReaction(sim, 'anaphylaxis', 0.82);
-    sim.react.M = 0.68;
-  } else if (scenario.id === 'severe_bronchospasm') {
-    triggerReaction(sim, 'bronchospasm', 0.72);
-    sim.react.M = 0.65;
-  } else if (scenario.id === 'laryngospasm') {
-    acil.pathology.lary = 0.85;
+  // Gerçek patolojileri motor içine kalibrasyondan önce tanımla
+  const kind = path.kind || scenario.id;
+  if (kind === 'mh' || scenario.id === 'mh_crisis') {
+    triggerMH(sim, path.severity ?? 0.85);
+    sim.mh.H = path.initH ?? 0.65;
+  } else if (kind === 'anaphylaxis' || scenario.id === 'anaphylaxis') {
+    triggerReaction(sim, 'anaphylaxis', path.severity ?? 0.82);
+    sim.react.M = path.initM ?? 0.68;
+  } else if (kind === 'bronchospasm' || scenario.id === 'severe_bronchospasm') {
+    triggerReaction(sim, 'bronchospasm', path.severity ?? 0.72);
+    sim.react.M = path.initM ?? 0.65;
+  } else if (kind === 'laryngospasm' || scenario.id === 'laryngospasm') {
+    acil.pathology.lary = path.severity ?? 0.88;
+  } else if (kind === 'pneumo' || scenario.id === 'tension_pneumo') {
+    setInputs(sim, { pneumo: true });
+  } else if (kind === 'last' || scenario.id === 'last_toxicity') {
+    giveDrug(sim, 'bupivacaine_sys', path.bupivacaineMg ?? 120, { sec: 10 });
+  } else if (kind === 'high_spinal' || scenario.id === 'high_neuraxial_block') {
+    sim.spinal = { t0: sim.t - 180, target: path.target ?? 0.92, F: path.initF ?? 0.85, dur: 5400 };
+  } else if (kind === 'hemorrhage' || scenario.id === 'massive_hemorrhage') {
+    sim.p.hb = path.initHb ?? 7.4;
+    const bleed = path.bleedMlMin ?? 120;
+    acil.pathology.bleedMlMin = bleed;
+    setInputs(sim, { bleedMlMin: bleed });
+    sim.cv.bv = clamp(sim.p.bv0 * (1 - (path.volumeDeficit ?? 0.24)), 0.4 * sim.p.bv0, sim.p.bv0);
+  } else if (kind === 'deep_hypotension' || scenario.id === 'sudden_hypotension_shock') {
+    sim.cv.bv = clamp(sim.p.bv0 * (1 - (path.volumeDeficit ?? 0.22)), 0.45 * sim.p.bv0, sim.p.bv0);
+  } else if (kind === 'vagal_bradycardia' || scenario.id === 'severe_bradycardia') {
+    acil.pathology.vagal = path.vagal ?? 0.92;
+    setInputs(sim, { vagalStim: acil.pathology.vagal });
+  } else if (kind === 'tachycardia_htn' || scenario.id === 'acute_tachycardia_htn') {
+    sim.cv.symPulse = path.symp ?? 0.85;
+  } else if (kind === 'tube_obstruction' || scenario.id === 'ett_kink_obstruction') {
+    // Yüksek direnç extraB üzerinden kalibre edilir; tüp düzeltme/suction ile düşer.
+    acil.pathology.tubeKink = true;
+  } else if (kind === 'aspiration' || scenario.id === 'perioperative_aspiration') {
+    triggerReaction(sim, 'aspiration', path.severity ?? 0.78);
+    sim.react.M = path.initM ?? 0.6;
+  } else if (kind === 'opioid_apnea' || scenario.id === 'pacu_opioid_apnea') {
+    giveDrug(sim, 'fentanyl', (path.fentanylMcg ?? 420) / 1000, { sec: 15 });
+  } else if (kind === 'hyperK' || scenario.id === 'hyperkalemic_crisis') {
+    triggerReaction(sim, 'hyperK', path.severity ?? 0.82);
+    sim.react.M = path.initM ?? 0.7;
+  } else if (kind === 'pulmonary_edema' || scenario.id === 'acute_pulmonary_edema') {
+    acil.extraShuntBase = path.extraShunt ?? 0.34;
   }
 
-  // Senaryonun başlangıç patolojisine oturt (CO₂ depoları ve oksijenasyon dengeye gelsin), sonra kalibre et.
+  // Başlangıç patolojisini dengeye oturtup sabit referans katsayılarını kalibre et.
+  // Kalibrasyondan sonra ventilatör ve ilaç değişiklikleri bu katsayılarla savaşmadan doğal etki üretir!
   const initVco2Mult = clamp(iv.etco2 / Math.max(5, acil.ref.etco2), 0.2, 4);
-  const initialExtraB = solveExtraB(sim, iv.ppeak, vent);
+  const initialExtraB = solveExtraB(sim, iv.ppeak, vent, acil.pathology.lary);
   const sh0 = solveExtraShunt(sim, acil.ref, clamp(iv.spo2, 40, 100));
   acil.initSpo2 = iv.spo2;
   acil.initEtco2 = iv.etco2;
   acil.initVco2Mult = initVco2Mult;
+  acil.vco2MultBase = initVco2Mult;
+  acil.extraBBase = initialExtraB;
+  acil.extraShuntBase = Math.max(sh0.extra, path.extraShunt ?? 0);
   acil.targetExtraB = initialExtraB;
   acil.lastSolvedPpeak = iv.ppeak;
   setInputs(sim, {
-    vco2Mult: initVco2Mult,
-    extraB: initialExtraB,
-    extraShunt: sh0.extra,
+    vco2Mult: acil.vco2MultBase,
+    extraB: acil.extraBBase,
+    extraShunt: acil.extraShuntBase,
+    laryngospasm: acil.pathology.lary * 0.28,
+    vagalStim: acil.pathology.vagal,
     ie: Number(vent.ie) || 2,
     refPeep: acil.refPeep,
   });
-  acil.spo2Bias = sh0.bias;
-  step(sim, 300);
+  acil.spo2Bias = acil.extraShuntBase > sh0.extra ? 0 : sh0.bias;
+  step(sim, kind === 'opioid_apnea' ? 90 : kind === 'last' ? 35 : 300);
 
   const s0 = snapshot(sim);
+  acil.initEtco2Raw = s0.etco2;
   acil.etcoScale = clamp(iv.etco2 / Math.max(5, s0.etco2), 0.2, 2.5);
   acil.spo2Cal = iv.spo2 - Math.min(100, s0.spo2 + acil.spo2Bias);
-  acil.ppeakCal = clamp(iv.ppeak - s0.ppeak, -5, 10);
+  acil.ppeakCal = clamp(iv.ppeak - s0.ppeak, -10, 12);
   acil.hemoRef = {
     hr: s0.hr,
     sbp: s0.sbp,
@@ -131,31 +192,113 @@ export function assessAcilDrug(acil, drugName, age) {
   return assessDrug(acil.sim.extra.tags, drugName, { age: parseAge(age) });
 }
 
-/** Senaryoya özel havayolu/patoloji rahatlamasını motora yansıtır. */
+/** Senaryoya özel havayolu/patoloji/fiziksel müdahaleleri doğrudan motora yansıtır. */
 export function relieveAcilPathology(acil, actionId) {
   if (!acil) return;
   const { sim } = acil;
-  if (actionId === 'stop_gas' && sim.vol?.sevoflurane) {
-    setVolatile(sim, 'sevoflurane', 0);
+  if (actionId === 'stop_gas') {
+    Object.keys(sim.vol || {}).forEach((k) => setVolatile(sim, k, 0));
   }
   if (actionId === 'stop_allergen' && sim.react?.kind === 'anaphylaxis') {
-    sim.react.sev = Math.min(sim.react.sev, 0.45);
+    sim.react.sev = Math.min(sim.react.sev, 0.42);
   }
-  if (actionId === 'larson' || actionId === 'cpap_o2') {
+  if (actionId === 'cpap_o2' || actionId === 'cpap_mask') {
     acil.pathology.lary = Math.max(0, acil.pathology.lary - 0.35);
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.65);
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.78);
+  }
+  if (actionId === 'larson' || actionId === 'jaw_thrust' || actionId === 'bvm_jaw' || actionId === 'bvm_o2') {
+    acil.pathology.lary = Math.max(0, acil.pathology.lary - 0.35);
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.72);
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.85);
+    sim.inputs.maneuver = 1;
   }
   if (actionId === 'propofol_deepen') {
     acil.pathology.lary = Math.max(0, acil.pathology.lary - 0.6);
   }
-  if (actionId === 'succinylcholine_break') {
+  if (actionId === 'succinylcholine_break' || actionId === 'spasm_break') {
     acil.pathology.lary = 0;
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.3);
   }
-  if (actionId === 'bronchodilator_plan' && sim.react?.kind === 'bronchospasm') {
-    sim.react.sev = Math.min(sim.react.sev, 0.15);
-    sim.react.M = Math.min(sim.react.M, 0.2);
+  if (actionId === 'bronchodilator' || actionId === 'bronchodilator_plan') {
+    if (sim.react?.kind === 'bronchospasm') {
+      sim.react.sev = Math.min(sim.react.sev, 0.15);
+      sim.react.M = Math.min(sim.react.M, 0.2);
+    }
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.35);
   }
   if (actionId === 'needle_decomp') {
     setInputs(sim, { pneumo: false });
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.25);
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.4);
+  }
+  if (actionId === 'stop_insufflation') {
+    acil.pathology.vagal = 0;
+    setInputs(sim, { vagalStim: 0 });
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.65);
+  }
+  if (actionId === 'suction') {
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.5);
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.82);
+  }
+  if (actionId === 'intubate' || actionId === 'airway_o2' || actionId === 'airway_support') {
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.7);
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.82);
+    sim.inputs.maneuver = 1;
+  }
+  if (actionId === 'tube_fix') {
+    acil.pathology.tubeKink = false;
+    acil.extraBBase = Math.max(0, acil.extraBBase * 0.15);
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.45);
+  }
+  if (actionId === 'aspiration_pos' && sim.react?.kind === 'aspiration') {
+    sim.react.sev = Math.min(sim.react.sev, 0.5);
+  }
+  if (actionId === 'surgical_control') {
+    acil.pathology.bleedMlMin = 0;
+    setInputs(sim, { bleedMlMin: 0 });
+  }
+  if (actionId === 'large_bore_iv') {
+    giveFluid(sim, 250, 'crystalloid');
+  }
+  if (actionId === 'rbc_unit' || actionId === 'rbc_transfusion') {
+    giveFluid(sim, 300, 'blood');
+  }
+  if (actionId === 'ffp_unit') {
+    giveFluid(sim, 250, 'colloid');
+  }
+  if (actionId === 'stop_transfusion' && sim.react) {
+    sim.react.sev = Math.min(sim.react.sev, 0.35);
+  }
+  if (actionId === 'active_warming') {
+    setInputs(sim, { warming: true, exposure: 0.25 });
+    sim.temp = Math.min(36.8, sim.temp + 0.8);
+  }
+  if (actionId === 'cooling' || actionId === 'active_cooling') {
+    setInputs(sim, { warming: false, exposure: 1.0 });
+    sim.temp = Math.max(36.6, sim.temp - 1.1);
+  }
+  if (actionId === 'trendelenburg' || actionId === 'left_tilt') {
+    giveFluid(sim, 300, 'crystalloid');
+    if (sim.spinal && actionId === 'left_tilt') {
+      sim.spinal.target = Math.max(0.45, sim.spinal.target - 0.18);
+    }
+  }
+  if (actionId === 'head_up') {
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.82);
+  }
+  if (actionId === 'recruit') {
+    startRecruitment(sim, 30);
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.72);
+  }
+  if (actionId === 'cpr_start') {
+    sim.cv.bv = Math.min(sim.p.bv0 * 1.05, sim.cv.bv + 180);
+    sim.cv.map = Math.max(sim.cv.map, 55);
+    sim.cv.hr = Math.max(sim.cv.hr, 80);
+  }
+  if (actionId === 'defib_shock') {
+    sim.cv.hr = Math.max(sim.cv.hr, 78);
+    sim.cv.map = Math.max(sim.cv.map, 68);
   }
 }
 
@@ -164,7 +307,7 @@ function perMinuteMg(dose, unit, wt) {
     case 'mcg/kg/dk': return (dose * wt) / 1000;
     case 'mg/kg/dk': return dose * wt;
     case 'mcg/kg/sa': return (dose * wt) / 1000 / 60;
-    case 'mg/kg/sa': return (dose * wt) / 60;
+    case 'mg/kg/sa': return dose * wt / 60;
     case 'mg/sa': return dose / 60;
     case 'mg/dk': return dose;
     case 'mcg/dk': return dose / 1000;
@@ -184,110 +327,155 @@ function bolusMg(dose, unit, wt, key) {
   }
 }
 
-/** İlacı motora verir. true dönerse etkisi motor tarafından hesaplanır (eski sınıf-tabanlı etki atlanır). */
+/** İlacı motora verir. true dönerse etkisi motor tarafından hesaplanır. */
 export function acilGive(acil, drug, dose, unit, wt) {
   if (!acil || !(dose > 0)) return false;
+  const { sim } = acil;
   const label = `${drug.id} ${drug.name || ''}`;
   if (unit === 'mL' || unit === 'mL/kg') {
     const ml = unit === 'mL/kg' ? dose * wt : dose;
-    if (BLOOD.test(label)) { giveFluid(acil.sim, ml, 'blood'); return true; }
-    if (COLLOID.test(label)) { giveFluid(acil.sim, ml, 'colloid'); return true; }
-    if (FLUID.test(label)) { giveFluid(acil.sim, ml, 'crystalloid'); return true; }
+    if (BLOOD.test(label)) { giveFluid(sim, ml, 'blood'); return true; }
+    if (COLLOID.test(label)) { giveFluid(sim, ml, 'colloid'); return true; }
+    if (FLUID.test(label)) { giveFluid(sim, ml, 'crystalloid'); return true; }
+    if (/lipid|intralipid/i.test(label)) {
+      // Lipid sink: bupivakain/lidokain toksisitesini hızlıca azaltır
+      const ratio = clamp(ml / Math.max(40, wt * 1.5), 0.25, 1.5);
+      ['bupivacaine_sys', 'lidocaine_sys'].forEach((k) => {
+        const d = sim.drugs[k];
+        if (d) {
+          d.a = d.a.map((v) => v * Math.max(0.12, 1 - 0.6 * ratio));
+          d.ce *= Math.max(0.15, 1 - 0.55 * ratio);
+          d.cp *= Math.max(0.15, 1 - 0.55 * ratio);
+        }
+      });
+      acil.pathology.lipidSink = clamp(acil.pathology.lipidSink + ratio, 0, 1);
+      return true;
+    }
     return false;
   }
+
+  // Özel acil ilaçlar (native DRUGS tablosunda doğrudan olmayanlar)
+  if (/bikarbonat|bicarbonate/i.test(label)) {
+    sim.cv.bd = Math.max(0, sim.cv.bd - dose * 0.12);
+    if (sim.react?.kind === 'hyperK') {
+      sim.react.sev = Math.max(0.1, sim.react.sev * 0.72);
+      sim.react.M = Math.max(0.1, sim.react.M * 0.72);
+    }
+    return true;
+  }
+  if (/ins[üu]lin/i.test(label) && (unit === 'IU' || unit === 'U')) {
+    if (sim.react?.kind === 'hyperK') {
+      sim.react.sev = Math.max(0.05, sim.react.sev * 0.55);
+      sim.react.M = Math.max(0.05, sim.react.M * 0.55);
+    }
+    return true;
+  }
+  if (/furosemid|lasix/i.test(label)) {
+    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.7);
+    sim.cv.bv = Math.max(sim.p.bv0 * 0.75, sim.cv.bv - Math.min(450, dose * 10));
+    return true;
+  }
+  if (/traneksamik|tranexamic|txa/i.test(label)) {
+    acil.pathology.bleedMlMin = Math.max(0, acil.pathology.bleedMlMin * 0.55);
+    setInputs(sim, { bleedMlMin: acil.pathology.bleedMlMin });
+    return true;
+  }
+  if (/deksametazon|dexamethasone|hidrokortizon|hydrocortisone/i.test(label)) {
+    if (sim.react && ['anaphylaxis', 'bronchospasm'].includes(sim.react.kind)) {
+      sim.react.sev = Math.max(0.05, sim.react.sev * 0.82);
+    }
+    return true;
+  }
+  if (/diazepam/i.test(label)) {
+    giveDrug(sim, 'midazolam', dose * 0.35);
+    return true;
+  }
+
   const key = resolveDrug(drug.id) || resolveDrug(drug.name);
   if (!key) return false;
-  if (unit === '%') { setVolatile(acil.sim, key, dose); return true; }
+  if (unit === '%') { setVolatile(sim, key, dose); return true; }
   const perMin = perMinuteMg(dose, unit, wt);
-  if (perMin !== null) { giveDrug(acil.sim, key, 0, { infusion: true, rateMgPerMin: perMin }); return true; }
+  if (perMin !== null) { giveDrug(sim, key, 0, { infusion: true, rateMgPerMin: perMin }); return true; }
   const mg = bolusMg(dose, unit, wt, key);
   if (mg === null) return false;
   const sal = key === 'salbutamol' ? 0.12 : 1;
-  giveDrug(acil.sim, key, mg * sal, key === 'salbutamol' ? { sec: 300 } : undefined);
-  // Laringospazm senaryosunda yeterli propofol/süksinilkolin spazmı doğrudan çözer.
+  const injectOpts = key === 'salbutamol' ? { sec: 300 } : key === 'dantrolene' ? { sec: 60 } : undefined;
+  giveDrug(sim, key, mg * sal, injectOpts);
+
+  // Doğrudan patoloji-ilaç etkileşimleri
   if (acil.scenarioId === 'laryngospasm') {
     if (key === 'succinylcholine') acil.pathology.lary = 0;
     else if (key === 'propofol') acil.pathology.lary = Math.max(0, acil.pathology.lary - 0.6);
   }
+  if (key === 'salbutamol' || key === 'epinephrine' || key === 'ketamine') {
+    if (acil.scenarioId === 'severe_bronchospasm' || acil.scenarioId === 'anaphylaxis') {
+      acil.extraBBase = Math.max(0, acil.extraBBase * (key === 'epinephrine' ? 0.35 : 0.45));
+    }
+  }
+  if (key === 'dantrolene' && acil.scenarioId === 'mh_crisis') {
+    acil.vco2MultBase = Math.max(0.95, acil.vco2MultBase * 0.55);
+  }
+  if (['esmolol', 'labetalol', 'metoprolol', 'fentanyl', 'remifentanil', 'propofol'].includes(key) && acil.scenarioId === 'acute_tachycardia_htn') {
+    sim.cv.symPulse = Math.max(0, sim.cv.symPulse * (key === 'propofol' || key === 'fentanyl' || key === 'remifentanil' ? 0.5 : 0.35));
+  }
   return true;
 }
 
-/** Senaryo kaynaklı hacim açığı tahmini (hipotansif/taşikardik hasta anesteziklere daha duyarlıdır). */
+/** Senaryo kaynaklı hacim açığı tahmini */
 export function volumeDeficitEstimate(iv, scenarioHr, scenarioSys) {
   return clamp(0.5 * Math.max(0, (iv.bpSys - scenarioSys) / iv.bpSys) + 0.25 * Math.max(0, (scenarioHr - iv.hr) / iv.hr), 0, 0.3);
 }
 
 /**
- * Senaryo hedeflerini (EtCO₂, SpO₂, tepe basıncı) patolojik parametrelere çevirir; böylece ventilatör
- * ayarları (FiO₂, PEEP, RR, VT, İ:E) bu patolojik zemin üzerinde fizyolojik olarak yanıt verir.
- * scen: { spo2, etco2, ppeak } senaryonun kendi (ilaç/ventilatörden bağımsız) hedefleri.
+ * Gerçek fizyolojik adım: ventilatör ayarları (FiO₂, PEEP, RR, VT, İ:E, recruitment),
+ * laringospazm/vagal uyarı ve ilaçlar sabit senaryo değerleriyle savaşmadan doğrudan etki üretir.
  */
-export function acilStep(acil, dtSec, vent, deficit, scen) {
+export function acilStep(acil, dtSec, vent, deficit = 0, scen = null) {
   const { sim, ref } = acil;
   applyVent(sim, vent);
+
   const diff = deficit - acil.appliedDeficit;
   if (Math.abs(diff) > 1e-4) {
     sim.cv.bv = clamp(sim.cv.bv - diff * sim.p.bv0, 0.2 * sim.p.bv0, 1.3 * sim.p.bv0);
     acil.appliedDeficit = deficit;
   }
 
-  const targetSpo2 = clamp(scen.spo2, 40, 100);
-  const targetEtco2 = clamp(scen.etco2, 10, 95);
-  const targetPpeak = clamp(scen.ppeak, 5, 60);
+  // Eğer çağıran açıkça farklı bir senaryo hedefi verdiyse (eski test/uyumluluk modu)
+  // yalnızca büyük fark varsa patolojik direnci güncelle; ventilatör ayarlarıyla savaşma.
+  if (scen) {
+    const prevPpeak = acil.lastSolvedPpeak;
+    if (Number.isFinite(scen.ppeak) && prevPpeak !== undefined && Math.abs(scen.ppeak - prevPpeak) > 2.5) {
+      acil.extraBBase = solveExtraB(sim, scen.ppeak, vent, acil.pathology.lary);
+      acil.lastSolvedPpeak = scen.ppeak;
+      acil.ppeakCal = 0;
+    }
+  }
 
-  // Senaryo hedefi belirgin şekilde düzeldiyse (müdahale/antidot sonrası), kompartmanları
-  // makul hızda yeni dengeye yaklaştır ki kullanıcı monitörde dakikalarca beklemek zorunda kalmasın.
-  const prev = acil.lastScen || { spo2: targetSpo2, etco2: targetEtco2, ppeak: targetPpeak };
-  const alpha = 1 - Math.exp(-dtSec / 14);
-  const sh = solveExtraShunt(sim, ref, targetSpo2);
-  const effSpo2Cal = acil.spo2Cal < 0 && (acil.initSpo2 ?? 98) < 96 && targetSpo2 > (acil.initSpo2 ?? 98)
-    ? acil.spo2Cal * clamp((96 - targetSpo2) / Math.max(1, 96 - acil.initSpo2), 0, 1)
-    : acil.spo2Cal;
-  const initEtco = acil.initEtco2 ?? targetEtco2;
-  const etcoRecoveryFrac = Math.abs(targetEtco2 - initEtco) < 0.2
-    ? 0
-    : clamp(Math.abs(targetEtco2 - initEtco) / Math.max(8, Math.abs(35 - initEtco)), 0, 1);
-  const effEtcoScale = 1 + (acil.etcoScale - 1) * (1 - etcoRecoveryFrac);
-  const baseVco2 = acil.initVco2Mult ?? clamp(initEtco / Math.max(5, ref.etco2), 0.2, 4);
-  const recoveredVco2 = targetEtco2 / Math.max(5, ref.etco2 * effEtcoScale);
-  const effVco2Mult = clamp(
-    baseVco2 + (recoveredVco2 - baseVco2) * etcoRecoveryFrac,
-    0.2,
-    4,
-  );
-  const diffSpo2 = targetSpo2 - prev.spo2;
-  const diffEtco2 = targetEtco2 - prev.etco2;
-  if (Math.abs(diffSpo2) > 0.25) {
-    const desiredSa = clamp((targetSpo2 - effSpo2Cal - sh.bias) / 100, 0.4, 0.995);
-    sim.resp.spo2 += (desiredSa - sim.resp.spo2) * alpha * 0.6;
-  }
-  if (Math.abs(diffEtco2) > 0.25) {
-    const targetP1 = clamp(targetEtco2 / Math.max(0.2, effEtcoScale * Math.max(0.3, 1 - sim.resp.fads)), 10, 130);
-    sim.resp.P1 += (targetP1 - sim.resp.P1) * alpha * 0.55;
-    sim.resp.B2 += (targetP1 - sim.resp.B2) * alpha * 0.35;
-  }
-  acil.lastScen = {
-    spo2: Math.abs(diffSpo2) > 0.25 ? prev.spo2 + diffSpo2 * alpha : targetSpo2,
-    etco2: Math.abs(diffEtco2) > 0.25 ? prev.etco2 + diffEtco2 * alpha : targetEtco2,
-    ppeak: targetPpeak,
-  };
-  if (Math.abs(targetPpeak - (acil.lastSolvedPpeak ?? targetPpeak)) > 0.2) {
-    acil.targetExtraB = solveExtraB(sim, targetPpeak, vent);
-    acil.lastSolvedPpeak = targetPpeak;
-    acil.ppeakCal = 0;
-  }
   setInputs(sim, {
-    vco2Mult: effVco2Mult,
-    extraB: acil.targetExtraB ?? 0,
-    extraShunt: sh.extra,
+    vco2Mult: acil.vco2MultBase,
+    extraB: acil.extraBBase,
+    extraShunt: acil.extraShuntBase,
+    laryngospasm: acil.pathology.lary * 0.28,
+    vagalStim: acil.pathology.vagal,
     ie: Number(vent.ie) || 2,
     refPeep: acil.refPeep ?? (Number(vent.peep) || 0),
   });
-  acil.spo2Bias = sh.bias;
 
   const s = step(sim, dtSec);
   const hRef = acil.hemoRef || ref;
   const ppeak = clamp(s.ppeak + acil.ppeakCal, 5, 65);
+  const rawSpo2 = s.spo2 + acil.spo2Bias;
+  const effSpo2Cal = acil.spo2Cal < 0 && (acil.initSpo2 ?? 98) < 96 && rawSpo2 > (acil.initSpo2 ?? 98)
+    ? acil.spo2Cal * clamp((96 - rawSpo2) / Math.max(1, 96 - acil.initSpo2), 0, 1)
+    : acil.spo2Cal;
+
+  // EtCO₂ ölçeği MH/hiperventilasyon düzelince 1'e yumuşakça yaklaşır (ham değere göre)
+  const rawInitEtco = acil.initEtco2Raw ?? acil.initEtco2;
+  const etcoRecover = acil.initEtco2 > 45 && rawInitEtco > 0 && s.etco2 < rawInitEtco * 0.85
+    ? clamp((rawInitEtco - s.etco2) / Math.max(5, rawInitEtco * 0.45), 0, 1)
+    : 0;
+  const effEtcoScale = 1 + (acil.etcoScale - 1) * (1 - etcoRecover * 0.65);
+
   return {
     hr: s.hr - hRef.hr,
     bpSys: s.sbp - hRef.sbp,
@@ -295,7 +483,7 @@ export function acilStep(acil, dtSec, vent, deficit, scen) {
     bis: s.bis - hRef.bis,
     tof: -(s.tof.block - hRef.tof) * 100,
     abs: {
-      spo2: clamp(s.spo2 + sh.bias + effSpo2Cal, 0, 100),
+      spo2: clamp(rawSpo2 + effSpo2Cal, 0, 100),
       etco2: Math.max(0, s.etco2 * effEtcoScale),
       ppeak,
       rr: s.rr,

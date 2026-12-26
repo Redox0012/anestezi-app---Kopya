@@ -58,10 +58,26 @@ Object.entries(EXTRA_EFFECTS).forEach(([id, eff]) => { SIMULATED_DRUG_EFFECTS[id
 export const DRUG_SCENARIO_MAP = (() => {
   const map = {};
   CLINICAL_SCENARIOS.forEach((s) => s.requiredActions.forEach((a) => {
-    if (a.drugId) (map[a.drugId] ||= new Set()).add(s.title);
+    const ids = [...(a.drugId ? [a.drugId] : []), ...(Array.isArray(a.drugIds) ? a.drugIds : [])];
+    ids.forEach((id) => { (map[id] ||= new Set()).add(s.title); });
   }));
   return map;
 })();
+
+export const matchesVentCheck = (ventCheck, ventSettings) => {
+  if (!ventCheck || !ventSettings) return false;
+  const actual = Number(ventSettings[ventCheck.field]);
+  const target = Number(ventCheck.value);
+  if (!Number.isFinite(actual) || !Number.isFinite(target)) return false;
+  switch (ventCheck.op) {
+    case '>=': return actual >= target;
+    case '<=': return actual <= target;
+    case '>': return actual > target;
+    case '<': return actual < target;
+    case '==': return actual === target;
+    default: return false;
+  }
+};
 
 export const categoryIcon = (c = '') => (/İnhalasyon/.test(c) ? '🫁' : /İndüksiyon|Hipnotik/.test(c) ? '💉' : /Opioid/.test(c) ? '💊' : /Non-opioid/.test(c) ? '🩹' : /Kas Gevşetici/.test(c) ? '💪' : /Antidot|Antagonist|Antikoag/.test(c) ? '🛡️' : /Lokal/.test(c) ? '🧊' : /Vazoaktif|Kardiyo/.test(c) ? '❤️' : /Antiaritmik/.test(c) ? '⚡' : /Sıvı/.test(c) ? '💧' : /Elektrolit/.test(c) ? '🧂' : /Obstetrik/.test(c) ? '🤰' : /Bronko/.test(c) ? '🌬️' : /Diüretik/.test(c) ? '🚰' : /Kortiko/.test(c) ? '🧪' : /Antiemetik/.test(c) ? '🤢' : /Sedatif|Anksiyolitik/.test(c) ? '😴' : '💊');
 
@@ -74,7 +90,7 @@ export const doseSimulationBand = (drug, dose, unit, weight) => {
   return { ratio, band: ratio < 0.5 ? 'low' : ratio > 1.5 ? 'high' : 'reference', convertedDose: converted };
 };
 
-export const buildOfflineDebrief = ({ scenario, clinicalContext, completed, missing, actions, riskPenalty, elapsed }) => {
+export const buildOfflineDebrief = ({ scenario, completed, missing, actions, riskPenalty, elapsed }) => {
   const lines = [];
   lines.push(completed.length
     ? `${completed.length} zorunlu senaryo adımını tamamladın. Önceliklendirme ve işlem sırasını vaka akışıyla karşılaştır.`
@@ -83,10 +99,8 @@ export const buildOfflineDebrief = ({ scenario, clinicalContext, completed, miss
   const risky = actions.filter((item) => item.riskPenalty > 0);
   if (risky.length) lines.push(`Riskli/eşleşmeyen giriş: ${risky.map((item) => item.label).join('; ')}. İlaç adı, birim, senaryo bağlamı ve kayıtlı alerjileri yeniden kontrol et.`);
   const drugActions = actions.filter((item) => item.kind === 'drug');
-  if (drugActions.length) lines.push(`${drugActions.length} ilaç kaydı incelendi. Simülatör etkileri basitleştirilmiş eğitim katsayılarıdır; gerçek farmakokinetik/farmakodinamik model veya klinik doz doğrulaması değildir.`);
-  if (clinicalContext?.allergies) lines.push(`Alerji kontrolü: ${clinicalContext.allergies} Alerji bilgisinin ilaç ve materyal seçimi öncesinde ekipçe doğrulanması vaka güvenliği açısından önemli.`);
-  if (clinicalContext?.comorbidities) lines.push(`Eşlik eden durum: ${clinicalContext.comorbidities} Bu öykünün monitör eğilimleri ve plan üzerindeki etkisini tartış.`);
-  if (riskPenalty === 0) lines.push('Simülasyon içinde risk kesintisi oluşturan giriş kaydedilmedi. Bu, gerçek klinik güvenlik onayı anlamına gelmez.');
+  if (drugActions.length) lines.push(`${drugActions.length} ilaç kaydı uygulandı. Fizyolojik etkiler motor ve eğitim katsayılarıyla gerçek zamanlı hesaplandı.`);
+  if (riskPenalty === 0) lines.push('Simülasyon içinde risk kesintisi oluşturan giriş kaydedilmedi.');
   lines.push(`Vaka süresi ${Math.floor(elapsed / 60)} dk ${elapsed % 60} sn. ${scenario.title} için eksik adımları ve hasta yanıtlarını vaka sonu raporuyla birlikte tekrar çalış.`);
   return lines;
 };
@@ -120,6 +134,11 @@ export const createSimulatedBloodGas = (clinicalContext, scenario, currentVitals
     else if (item.label === 'PaO₂') value = Math.round(paO2).toString();
     else if (item.label === 'HCO₃⁻') value = bicarbonate.toFixed(1);
     else if (item.label === 'Laktat') value = lactate.toFixed(1);
+    else if (item.label === 'K⁺') {
+      const baseK = Number.parseFloat(item.value);
+      const kShift = (pH - getBaseline('pH', 7.4)) * -2.2;
+      if (Number.isFinite(baseK)) value = Math.max(3.0, Math.min(9.0, baseK + kShift)).toFixed(1);
+    }
     else if (item.label === 'Hb') {
       value = Number.isFinite(engineHb) && engineHb > 0
         ? engineHb.toFixed(1)

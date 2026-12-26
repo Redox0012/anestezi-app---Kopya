@@ -33,7 +33,7 @@ export function createPhysio(rawPatient, base = {}, opts = {}) {
     resp: { P1: 40, B2: 40, fao2: 0.14, spo2: 0.98, sa: 0.98, v0, ve0, va0, C1, C2: 12 * C1, g: (4 * v0) / 200, rr: p.rr0, vt: ve0 / p.rr0 * 1000, ve: ve0, va: va0, fads: 0.05, ppeak: 0, pplat: 0, peepi: 0, pmean: 0, pao2: 95, etco2: 38, vdTot: p.vdAnat },
     temp: base.temp || 36.6, t0Temp: base.temp || 36.6, nmbBlock: 0, nmbCountReady: 0, bis: 96, sedation: 0, analgesia: 0,
     recruit: 0, fx: newFx(), U_H: 0, U_A: 0, vdTot: 0, bronchoSpasm: 0, rigid: 0, extra: {},
-    inputs: { mode: 'SPONT', rate: p.rr0, vt: ve0 / p.rr0 * 1000, peep: 0, fio2: 0.21, pInsp: 0, device: 'none', maneuver: 0, posFactor: 1, pneumo: false, warming: false, bleedMlMin: 0, fluidMlH: 0, lossMlH: 0, laryngospasm: 0, exposure: 0.5, ie: 2, extraB: 0, extraShunt: 0, vco2Mult: 1, refPeep: 5, recruitUntil: 0 },
+    inputs: { mode: 'SPONT', rate: p.rr0, vt: ve0 / p.rr0 * 1000, peep: 0, fio2: 0.21, pInsp: 0, device: 'none', maneuver: 0, posFactor: 1, pneumo: false, warming: false, bleedMlMin: 0, fluidMlH: 0, lossMlH: 0, laryngospasm: 0, vagalStim: 0, exposure: 0.5, ie: 2, extraB: 0, extraShunt: 0, vco2Mult: 1, refPeep: 5, recruitUntil: 0 },
     log: [],
   };
   for (let i = 0; i < 4; i += 1) { const up = (p.vo2 / 1000) * (s.resp.fao2 / (s.resp.fao2 + 0.03)); s.resp.fao2 = clamp(0.21 - (1.5 * up) / va0, 0.06, 0.21); }
@@ -456,7 +456,7 @@ function sub(s, h) {
   const alphaTot = clamp(o.alpha, 0, 1.2);
   const svrNew = p.svr0 * (1 + 0.5 * (S - 1)) * (1 + alphaTot) * (1 - arDil) * (1 - 0.2 * acid);
   // HR
-  const vag = clamp(o.vagalUp + cv.vagalHyp + (0.9 * s.react?.K || 0) - o.vagalDown, -0.9, 1.5);
+  const vag = clamp(o.vagalUp + cv.vagalHyp + (inp.vagalStim || 0) + (0.9 * s.react?.K || 0) - o.vagalDown, -0.9, 1.5);
   const ageVag = clamp(1 - 0.012 * (p.age - 30), 0.45, 1.6);
   let hrT = p.hr0 * (1 + 0.6 * (S - 1) * (1 - 0.7 * bb)) * (1 + 0.35 * betaStim * (1 - 0.9 * bb)) * (1 - 0.3 * bb);
   hrT *= vag > 0 ? 1 - 0.5 * clamp(vag, 0, 1.2) : 1 + 0.55 * Math.min(0.9, -vag) * ageVag;

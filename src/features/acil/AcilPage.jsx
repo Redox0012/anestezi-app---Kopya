@@ -1,5 +1,6 @@
-import { Clock, FastForward, Pause, Play } from 'lucide-react';
+import { AlertTriangle, Clock, FastForward, Pause, Play } from 'lucide-react';
 import IdameMonitor from '../../IdameMonitor.jsx';
+import MiniVitalsMonitor from '../../components/monitor/MiniVitalsMonitor.jsx';
 import Ventilator from '../../Ventilator.jsx';
 import { createAcuteVentSettings } from '../../utils/acilHelpers.js';
 import ScenarioPicker from './ScenarioPicker.jsx';
@@ -14,6 +15,14 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <MiniVitalsMonitor
+        vitals={{ hr: vitals.hr, systolic: vitals.bpSys, diastolic: vitals.bpDia, spo2: vitals.spo2, etco2: vitals.etco2 }}
+        rr={vitals.rr || ventSettings.rate}
+        etco2Active
+        sensors={{ ecg: true, spo2: true, nibp: true }}
+        visible={isActive && scenarioStarted && !scenarioFinished}
+      />
+
       <div className="lg:col-span-4 flex flex-col gap-4">
         <ScenarioPicker
           filteredScenarios={sim.filteredScenarios}
@@ -21,6 +30,8 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
           currentScenarioIndex={sim.currentScenarioIndex}
           searchQuery={sim.scenarioSearchQuery}
           onSearchChange={sim.setScenarioSearchQuery}
+          difficultyFilter={sim.difficultyFilter}
+          onDifficultyChange={sim.setDifficultyFilter}
           onSelectScenario={sim.handleSelectScenario}
           onPickRandom={sim.pickRandomScenario}
         />
@@ -35,17 +46,38 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
       </div>
 
       <div className="lg:col-span-8 flex flex-col gap-4">
-        <div className="monitor-panel bg-slate-950 rounded-2xl border-2 border-cyan-500/40 p-4 shadow-2xl relative overflow-hidden">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800 text-xs">
+        <div className="monitor-panel idame-monitor-row bg-slate-950 rounded-2xl border-2 border-cyan-500/40 p-4 shadow-2xl relative overflow-hidden">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-800 text-xs flex-wrap gap-2">
             <div className="flex items-center space-x-2">
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
               <span className="font-mono text-cyan-400 font-black tracking-widest text-[11px]">ANESTHESIA MONITOR SYSTEM</span>
+              {scenarioStarted && (
+                <>
+                  <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-black">
+                    {sim.completedMandatoryActions.length}/{sim.mandatoryActions.length} adım
+                  </span>
+                  {(() => {
+                    const stab = sim.scoreReport?.stabilization?.score ?? 0;
+                    const cls = sim.isArrest || stab < 8
+                      ? 'bg-rose-500/20 border-rose-500/50 text-rose-300'
+                      : stab < 15
+                        ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                        : 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300';
+                    const text = sim.isArrest ? 'ARREST' : stab < 8 ? 'KRİTİK' : stab < 15 ? 'RİSKLİ' : 'STABİL';
+                    return (
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black ${cls}`}>
+                        {text} · {stab}/20
+                      </span>
+                    );
+                  })()}
+                </>
+              )}
             </div>
 
             <div className="flex items-center space-x-4 font-mono text-slate-400 text-xs">
               <span className="flex items-center gap-1.5 font-bold text-cyan-300">
                 <Clock className="w-3.5 h-3.5" />
-                {formatTime(sim.elapsedTime)} <small className="sim-clock-tag">SIM T+{formatTime(Math.floor(sim.simulationTimeMs / 1000))}</small>
+                {formatTime(sim.realElapsedSec)} <small className="sim-clock-tag">SIM T+{formatTime(Math.floor(sim.simulationTimeMs / 1000))}</small>
               </span>
               {scenarioStarted && !scenarioFinished && (
                 <div className="sim-toolbar">
@@ -65,6 +97,22 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
             </div>
           </div>
 
+          {sim.isArrest && (
+            <div role="alert" className="mt-3 rounded-xl border-2 border-rose-500 bg-rose-950/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg shadow-rose-950/50">
+              <div className="flex items-center gap-2 text-rose-100 text-xs font-bold">
+                <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 animate-pulse" />
+                <span>KRİTİK DOLAŞIM KOLLAPSI / ARREST! Derhal KPR ve adrenalin desteği başlat.</span>
+              </div>
+              <button
+                type="button"
+                onClick={sim.handleQuickResus}
+                className="shrink-0 px-3.5 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-slate-950 font-black text-xs uppercase tracking-wider transition"
+              >
+                KPR / Acil Destek (Adrenalin 1 mg + SF + %100 O₂)
+              </button>
+            </div>
+          )}
+
           <div className="mt-3">
             <IdameMonitor
               vitals={{ hr: vitals.hr, systolic: vitals.bpSys, diastolic: vitals.bpDia, spo2: vitals.spo2, etco2: vitals.etco2, temp: vitals.temp }}
@@ -72,6 +120,8 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
               limits={{ hr: [45, 140], sys: [70, 170] }}
               sensors={{ ecg: true, spo2: true, nibp: true }}
               lockSensors
+              synchronized
+              rhythm={sim.ecgRhythm}
               onOpenVentilatorSettings={() => sim.setVentSettingsOpen(true)}
               soundEnabled={!audioMuted && scenarioStarted && !scenarioFinished}
               setSoundEnabled={(v) => setAudioMuted((m) => { const cur = !m; const nxt = typeof v === 'function' ? v(cur) : v; return !nxt; })}
@@ -82,10 +132,10 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
               obstructiveCapno={(ventMech?.bronchospasm ?? 0) > 0.25}
               extras={[
                 { label: 'Ppeak', value: scenarioStarted ? Math.round(vitals.ppeak) : '--', unit: 'cmH₂O', color: '#c4b5fd', warn: vitals.ppeak > 32 },
-                { label: 'SICAKLIK', value: scenarioStarted ? `${vitals.temp}` : '--', unit: '°C', color: '#fb923c', warn: vitals.temp > 38.5 },
-                { label: 'BIS', value: scenarioStarted ? vitals.bis : '--', unit: 'hedef 40–60', color: '#5eead4', warn: false },
-                { label: 'TOF', value: scenarioStarted ? `${Math.round(vitals.tof)}%` : '--', unit: 'ratio', color: '#fb7185', warn: scenarioStarted && vitals.tof < 50 },
-                { label: 'OAB', value: scenarioStarted ? Math.round((vitals.bpSys + 2 * vitals.bpDia) / 3) : '--', unit: 'mmHg', color: '#f0abfc', warn: Math.round((vitals.bpSys + 2 * vitals.bpDia) / 3) < 55 },
+                { label: 'SICAKLIK', value: scenarioStarted ? `${vitals.temp}` : '--', unit: '°C', color: '#fb923c', warn: vitals.temp > 38.5 || vitals.temp < 35.5 },
+                { label: 'BIS', value: scenarioStarted ? Math.round(vitals.bis) : '--', unit: 'hedef 40–60', color: '#5eead4', warn: false },
+                { label: 'TOF', value: scenarioStarted ? `${Math.round(vitals.tof)}%` : '--', unit: 'ratio', color: '#fb7185', warn: scenarioStarted && vitals.tof < 90 },
+                { label: 'OAB', value: scenarioStarted ? Math.round((vitals.bpSys + 2 * vitals.bpDia) / 3) : '--', unit: 'mmHg', color: '#f0abfc', warn: Math.round((vitals.bpSys + 2 * vitals.bpDia) / 3) < 60 },
               ]}
             />
           </div>
@@ -140,13 +190,10 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
           drugUnitInput={sim.drugUnitInput}
           setDrugUnitInput={sim.setDrugUnitInput}
           onApplyCabinetDrug={sim.handleApplyCabinetDrug}
-          upperQuickActionsOpen={sim.upperQuickActionsOpen}
-          setUpperQuickActionsOpen={sim.setUpperQuickActionsOpen}
-          lowerQuickActionsOpen={sim.lowerQuickActionsOpen}
-          setLowerQuickActionsOpen={sim.setLowerQuickActionsOpen}
+          quickOpen={sim.quickOpen}
+          setQuickOpen={sim.setQuickOpen}
           onApplyQuickAction={sim.handleApplyQuickAction}
           simulatedRbcUnits={sim.simulatedRbcUnits}
-          onSimulateRbcUnit={sim.handleSimulateRbcUnit}
           customCommandInput={sim.customCommandInput}
           setCustomCommandInput={sim.setCustomCommandInput}
           onApplyCustomCommand={sim.handleApplyCustomCommand}
@@ -170,7 +217,10 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
           missingRequiredActions={sim.missingRequiredActions}
           medicationScore={sim.medicationScore}
           speedScore={sim.speedScore}
+          scoreReport={sim.scoreReport}
+          firstActionSec={sim.firstActionSec}
           elapsedTime={sim.elapsedTime}
+          realElapsedSec={sim.realElapsedSec}
           formatTime={formatTime}
           riskPenaltyTotal={sim.riskPenaltyTotal}
           incorrectActionCount={sim.incorrectActionCount}
