@@ -46,7 +46,7 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
       </div>
 
       <div className="lg:col-span-8 flex flex-col gap-4">
-        <div className="monitor-panel idame-monitor-row bg-slate-950 rounded-2xl border-2 border-cyan-500/40 p-4 shadow-2xl relative overflow-hidden">
+        <div className="monitor-panel acil-monitor-panel bg-slate-950 rounded-2xl border-2 border-cyan-500/40 p-4 shadow-2xl relative overflow-hidden">
           <div className="flex items-center justify-between pb-2 border-b border-slate-800 text-xs flex-wrap gap-2">
             <div className="flex items-center space-x-2">
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />

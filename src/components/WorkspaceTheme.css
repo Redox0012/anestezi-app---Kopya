@@ -143,6 +143,20 @@
   border-color: #4c84bb !important;
   box-shadow: 0 16px 35px #274e8140, inset 0 1px #b9ddff25 !important;
 }
+.workspace--acil .acil-monitor-panel .mon {
+  width: 100%;
+  max-width: none;
+}
+.workspace--acil .acil-monitor-panel .mon-grid {
+  width: 100%;
+}
+.workspace--acil .acil-monitor-panel .mon-row {
+  min-height: 4.5rem;
+}
+.workspace--acil .acil-monitor-panel .mon-trace canvas {
+  min-height: 4.5rem;
+  max-height: 5rem;
+}
 .workspace--acil :is(.case-panel,.patient-panel,.action-panel,.acil-debrief)
   :where([class*="text-slate-"],[class*="text-emerald-"],[class*="text-amber-"],[class*="text-cyan-"],[class*="text-teal-"],[class*="text-violet-"],[class*="text-sky-"]) {
   color: #334b67;
