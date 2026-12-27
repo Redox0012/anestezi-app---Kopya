@@ -26,7 +26,7 @@ export const EVENTS = [
     story: 'İdame sırasında kan basıncı ani düşüyor. Cerrahi sakin, belirgin kanama yok. Hasta sıcak ve derin anestezide.',
     cues: ['Tansiyon belirgin düştü', 'Nabız hafif arttı', 'SpO₂ ve EtCO₂ stabil'], dev: { hr: 0.1, sys: -0.32, dia: -0.3 },
     steps: [
-      { vague: 'Tansiyonu destekle', drugs: [d('Efedrin', 'mg/kg', 0.05, 0.2), d('Fenilefrin', 'mcg/kg', 0.5, 2.5), d('Ringer Laktat', 'mL/kg', 5, 20)], hint: 'Önce hızlı hemodinamik destek: vazopressör bolusu (efedrin/fenilefrin) ya da kristalloid yükü düşün.', ok: 'Tansiyon yükselmeye başladı.' },
+      { vague: 'Tansiyonu destekle', drugs: [d('Efedrin', 'mg/kg', 0.05, 0.2), d('Fenilefrin', 'mcg/kg', 0.5, 2.5), d('Ringer Laktat', 'mL/kg', 5, 20), d('Noradrenalin (Nörepinefrin)', 'mcg/kg/dk', 0.02, 0.2)], hint: 'Önce hızlı hemodinamik destek: vazopressör bolusu (efedrin/fenilefrin) ya da kristalloid yükü düşün.', ok: 'Tansiyon yükselmeye başladı.' },
       { vague: 'Nedeni düzelt', actions: ['volatil_azalt', 'sivi_hizli', 'trendelenburg'], hint: 'Neden genelde derin anestezi veya volüm açığı: volatili azaltmak, sıvıyı hızlandırmak ya da bacakları yükseltmek işe yarar.', ok: 'Neden ele alındı.' }],
     bad: ['Propofol', 'Fentanil', 'Midazolam'] },
   { id: 'bradycardia', phase: 'maintenance', title: 'Bradikardi', needsAirway: false,
@@ -41,14 +41,14 @@ export const EVENTS = [
     cues: ['Nabız yüksek', 'Tansiyon hafif yüksek', 'Yüzeyel anestezi / ağrı olabilir'], dev: { hr: 0.45, sys: 0.15, dia: 0.12 },
     steps: [
       { vague: 'Nedeni ara', actions: ['agri_kontrol', 'derinlik_artir', 'cerraha_haber'], hint: 'Taşikardide önce neden: ağrı, yüzeyel anestezi, kanama, hipoksi. Derinliği ve uyaranı değerlendir.', ok: 'Neden değerlendirildi.' },
-      { vague: 'Nabzı kontrol et', drugs: [d('Fentanil', 'mcg/kg', 0.5, 2), d('Esmolol', 'mg/kg', 0.3, 1.5), d('Propofol', 'mg/kg', 0.3, 1)], hint: 'Analjezi (fentanil) ya da kısa etkili beta bloker (esmolol) uygun.', ok: 'Nabız düşüyor.' }],
+      { vague: 'Nabzı kontrol et', drugs: [d('Fentanil', 'mcg/kg', 0.5, 2), d('Esmolol', 'mg/kg', 0.3, 1.5), d('Labetalol', 'mg/kg', 0.05, 0.3), d('Propofol', 'mg/kg', 0.3, 1)], hint: 'Analjezi (fentanil) ya da kısa etkili beta bloker (esmolol) uygun.', ok: 'Nabız düşüyor.' }],
     bad: ['Atropin', 'Efedrin', 'Adrenalin'] },
   { id: 'hypertension', phase: 'maintenance', title: 'Hipertansiyon', needsAirway: false,
     story: 'Ağrılı cerrahi uyaran sırasında tansiyon yükseliyor. Hasta yüzeyel olabilir.',
     cues: ['Tansiyon yüksek', 'Nabız hafif arttı'], dev: { hr: 0.2, sys: 0.35, dia: 0.3 },
     steps: [
       { vague: 'Derinlik ve ağrı', actions: ['derinlik_artir', 'agri_kontrol'], hint: 'Önce anestezi derinliği ve analjezi yeterli mi diye bak.', ok: 'Derinlik gözden geçirildi.' },
-      { vague: 'Tansiyonu düşür', drugs: [d('Fentanil', 'mcg/kg', 0.5, 2), d('Esmolol', 'mg/kg', 0.3, 1.5), d('Deksmedetomidin', 'mcg/kg', 0.2, 0.7)], hint: 'Opioid ya da esmolol tansiyonu ve nabzı birlikte kontrol eder.', ok: 'Tansiyon iniyor.' }],
+      { vague: 'Tansiyonu düşür', drugs: [d('Fentanil', 'mcg/kg', 0.5, 2), d('Esmolol', 'mg/kg', 0.3, 1.5), d('Labetalol', 'mg/kg', 0.05, 0.3), d('Nitrogliserin', 'mcg/kg', 0.5, 2), d('Deksmedetomidin', 'mcg/kg', 0.2, 0.7)], hint: 'Opioid ya da esmolol tansiyonu ve nabzı birlikte kontrol eder.', ok: 'Tansiyon iniyor.' }],
     bad: ['Efedrin', 'Fenilefrin', 'Adrenalin'] },
   { id: 'desaturation', phase: 'maintenance', title: 'Desatürasyon', needsAirway: true,
     story: 'Cerrahi pozisyon değişti, SpO₂ düşmeye başladı. Havayolu basıncı artmış olabilir.',
