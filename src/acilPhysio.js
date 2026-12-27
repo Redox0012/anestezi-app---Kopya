@@ -149,7 +149,9 @@ export function createAcilPhysio(scenario, vent, run, clinicalContext = null, op
 
   // Başlangıç patolojisini dengeye oturtup sabit referans katsayılarını kalibre et.
   // Kalibrasyondan sonra ventilatör ve ilaç değişiklikleri bu katsayılarla savaşmadan doğal etki üretir!
-  const initVco2Mult = clamp(iv.etco2 / Math.max(5, acil.ref.etco2), 0.2, 4);
+  const initVco2Mult = kind === 'mh'
+    ? clamp(iv.etco2 / Math.max(5, acil.ref.etco2) * 0.42, 0.2, 1.25)
+    : clamp(iv.etco2 / Math.max(5, acil.ref.etco2), 0.2, 4);
   const initialExtraB = solveExtraB(sim, iv.ppeak, vent, acil.pathology.lary);
   const sh0 = solveExtraShunt(sim, acil.ref, clamp(iv.spo2, 40, 100));
   acil.initSpo2 = iv.spo2;
@@ -170,18 +172,48 @@ export function createAcilPhysio(scenario, vent, run, clinicalContext = null, op
     refPeep: acil.refPeep,
   });
   acil.spo2Bias = acil.extraShuntBase > sh0.extra ? 0 : sh0.bias;
-  step(sim, kind === 'opioid_apnea' ? 90 : kind === 'last' ? 35 : 300);
+  step(sim, kind === 'opioid_apnea' ? 90 : kind === 'last' ? 35 : kind === 'mh' ? 75 : kind === 'hyperK' ? 90 : 240);
 
+  // Kan gazı bağlamıyla fizyolojik iç durumu (PaCO₂, pH, K⁺, baz açığı) senkronize et
+  const readBg = (label) => {
+    const row = clinicalContext?.bloodGas?.find((b) => b.label === label);
+    const val = Number.parseFloat(row?.value);
+    return Number.isFinite(val) ? val : null;
+  };
+  const bgPaco2 = readBg('PaCO₂');
+  const bgK = readBg('K⁺');
+  const bgPh = readBg('pH');
+  if (kind === 'mh') {
+    const targetP1 = bgPaco2 ?? 66;
+    sim.resp.P1 = clamp(targetP1, 35, 95);
+    sim.resp.B2 = clamp(targetP1 - 6, 35, 85);
+    sim.cv.bd = bgPh !== null ? clamp((7.4 - 0.0085 * (sim.resp.P1 - 40) - bgPh) / 0.012, 0, 8) : 2.5;
+    sim.pH = clamp(7.4 - 0.0085 * (sim.resp.P1 - 40) - 0.012 * sim.cv.bd, 6.95, 7.5);
+    sim.K = clamp(bgK ?? 5.6, 4.0, 6.4);
+    sim.mh.H = Math.min(sim.mh.H, 0.52);
+    // Hipermetabolik durumu dengede tut: ventilasyon artırılınca EtCO₂ düşsün, azaltılınca yükselsin
+    acil.vco2MultBase = clamp(acil.vco2MultBase * 0.85, 0.35, 1.15);
+    setInputs(sim, { vco2Mult: acil.vco2MultBase });
+  } else if (kind === 'hyperK') {
+    sim.K = clamp(bgK ?? 7.1, 6.2, 7.6);
+    if (bgPaco2 !== null) { sim.resp.P1 = clamp(bgPaco2, 30, 80); sim.resp.B2 = sim.resp.P1; }
+    sim.cv.bd = bgPh !== null ? clamp((7.4 - 0.0085 * (sim.resp.P1 - 40) - bgPh) / 0.012, 0, 10) : 3.0;
+    sim.pH = clamp(7.4 - 0.0085 * (sim.resp.P1 - 40) - 0.012 * sim.cv.bd, 7.0, 7.45);
+  } else if (kind === 'opioid_apnea' && bgPaco2 !== null) {
+    sim.resp.P1 = clamp(bgPaco2, 40, 85);
+    sim.resp.B2 = clamp(bgPaco2 - 4, 38, 75);
+  }
+  sim.cv.bd = Math.min(sim.cv.bd, 6);
   const s0 = snapshot(sim);
   sim.arrestDisabled = false; sim.arrestRisk = 0; sim.irr = 0;
   acil.initK = sim.K;
-  sim.cv.bd = Math.min(sim.cv.bd, 4); // kalibrasyon ön adımlarında birikmiş gerçek dışı laktat/baz açığı
   // Arrest riski ekranda görülen duruma göre hesaplanır: motor değeri -> senaryo değeri ofsetleri
+  // Aşırı ofsetlerin (örn. HR -72 veya MAP +34) oluşmaması için güvenli sınırlar kullanılır
   sim.cal = {
-    map: (iv.bpDia * 2 + iv.bpSys) / 3 - s0.map,
-    dbp: iv.bpDia - s0.dbp,
-    hr: iv.hr - s0.hr,
-    sa: (acil.spo2Bias + acil.spo2Cal) / 100,
+    map: clamp((iv.bpDia * 2 + iv.bpSys) / 3 - s0.map, -25, 35),
+    dbp: clamp(iv.bpDia - s0.dbp, -20, 25),
+    hr: clamp(iv.hr - s0.hr, -45, 45),
+    sa: clamp((acil.spo2Bias + (iv.spo2 - Math.min(100, s0.spo2 + acil.spo2Bias))) / 100, -0.2, 0.25),
   };
   acil.initEtco2Raw = s0.etco2;
   acil.etcoScale = clamp(iv.etco2 / Math.max(5, s0.etco2), 0.2, 2.5);
@@ -255,10 +287,17 @@ export function relieveAcilPathology(acil, actionId) {
     acil.extraBBase = Math.max(0, acil.extraBBase * 0.5);
     acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.82);
   }
-  if (actionId === 'intubate' || actionId === 'airway_o2' || actionId === 'airway_support') {
+  if (actionId === 'intubate' || actionId === 'airway_o2' || actionId === 'airway_support' || actionId === 'bvm_vent') {
     acil.extraBBase = Math.max(0, acil.extraBBase * 0.7);
     acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.82);
     sim.inputs.maneuver = 1;
+    if (actionId === 'bvm_vent') sim.inputs.fio2 = Math.max(sim.inputs.fio2, 0.8);
+  }
+  if (actionId === 'stop_allergen' && sim.react?.kind === 'anaphylaxis') {
+    sim.react.sev = Math.min(sim.react.sev, 0.42);
+  }
+  if (actionId === 'rbc_unit' || actionId === 'rbc_transfusion') {
+    giveFluid(sim, 300, 'blood');
   }
   if (actionId === 'tube_fix') {
     acil.pathology.tubeKink = false;
@@ -343,14 +382,15 @@ export function acilGive(acil, drug, dose, unit, wt) {
     if (COLLOID.test(label)) { giveFluid(sim, ml, 'colloid'); return true; }
     if (FLUID.test(label)) { giveFluid(sim, ml, 'crystalloid'); return true; }
     if (/lipid|intralipid/i.test(label)) {
-      // Lipid sink: bupivakain/lidokain toksisitesini hızlıca azaltır
+      // Lipid emülsiyonu (%20 = 200 mg/mL): fizyoloji motoruna verilir + akut lipid sink etkisi
       const ratio = clamp(ml / Math.max(40, wt * 1.5), 0.25, 1.5);
-      ['bupivacaine_sys', 'lidocaine_sys'].forEach((k) => {
+      giveDrug(sim, 'lipid_emulsion', ml * 200, { sec: 45 });
+      ['bupivacaine_sys', 'ropivacaine', 'lidocaine_sys'].forEach((k) => {
         const d = sim.drugs[k];
         if (d) {
-          d.a = d.a.map((v) => v * Math.max(0.12, 1 - 0.6 * ratio));
-          d.ce *= Math.max(0.15, 1 - 0.55 * ratio);
-          d.cp *= Math.max(0.15, 1 - 0.55 * ratio);
+          d.a = d.a.map((v) => v * Math.max(0.18, 1 - 0.55 * ratio));
+          d.ce *= Math.max(0.2, 1 - 0.5 * ratio);
+          d.cp *= Math.max(0.2, 1 - 0.5 * ratio);
         }
       });
       acil.pathology.lipidSink = clamp(acil.pathology.lipidSink + ratio, 0, 1);
@@ -359,7 +399,7 @@ export function acilGive(acil, drug, dose, unit, wt) {
     return false;
   }
 
-  // Özel acil ilaçlar (native DRUGS tablosunda doğrudan olmayanlar)
+  // Özel metabolik acil ilaçlar (glukoz/K+/asidoz eksenleri doğrudan motorda)
   if (/dekstroz|dextrose/i.test(label) && (unit === 'g' || unit === 'mg')) {
     const g = unit === 'mg' ? dose / 1000 : dose;
     sim.gluBolus.push({ d: 3 * g, t0: sim.t, rise: 60, tau: 1800 });
@@ -386,27 +426,6 @@ export function acilGive(acil, drug, dose, unit, wt) {
     }
     return true;
   }
-  if (/furosemid|lasix/i.test(label)) {
-    sim.kBolus.push({ d: -0.3, t0: sim.t, rise: 600, tau: 3600 });
-    acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.7);
-    sim.cv.bv = Math.max(sim.p.bv0 * 0.75, sim.cv.bv - Math.min(450, dose * 10));
-    return true;
-  }
-  if (/traneksamik|tranexamic|txa/i.test(label)) {
-    acil.pathology.bleedMlMin = Math.max(0, acil.pathology.bleedMlMin * 0.55);
-    setInputs(sim, { bleedMlMin: acil.pathology.bleedMlMin });
-    return true;
-  }
-  if (/deksametazon|dexamethasone|hidrokortizon|hydrocortisone/i.test(label)) {
-    if (sim.react && ['anaphylaxis', 'bronchospasm'].includes(sim.react.kind)) {
-      sim.react.sev = Math.max(0.05, sim.react.sev * 0.82);
-    }
-    return true;
-  }
-  if (/diazepam/i.test(label)) {
-    giveDrug(sim, 'midazolam', dose * 0.35);
-    return true;
-  }
 
   const key = resolveDrug(drug.id) || resolveDrug(drug.name);
   if (!key) return false;
@@ -416,25 +435,30 @@ export function acilGive(acil, drug, dose, unit, wt) {
   const mg = bolusMg(dose, unit, wt, key);
   if (mg === null) return false;
   noteArrestDrug(sim, key, mg);
+  if (sim.arrest?.active && !(sim.arrest.cprOn && sim.t >= sim.arrest.pauseUntil)) {
+    (sim.events ||= []).push({ t: sim.t, type: 'drug_waiting', text: `${drug.name} verildi ancak KPR olmadığı için dolaşıma ulaşmıyor — KPR başlat!`, level: 'warning' });
+  }
   const sal = key === 'salbutamol' ? 0.12 : 1;
-  const injectOpts = key === 'salbutamol' ? { sec: 300 } : key === 'dantrolene' ? { sec: 60 } : undefined;
+  const injectOpts = key === 'salbutamol' ? { sec: 300 } : key === 'dantrolene' ? { sec: 45 } : undefined;
   giveDrug(sim, key, mg * sal, injectOpts);
 
-  // Doğrudan patoloji-ilaç etkileşimleri
+  // Doğrudan patoloji-ilaç etkileşimleri (ek olarak fizyoloji motoru PK/PD'si çalışır)
+  if (key === 'furosemide') acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.72);
   if (acil.scenarioId === 'laryngospasm') {
     if (key === 'succinylcholine') acil.pathology.lary = 0;
     else if (key === 'propofol') acil.pathology.lary = Math.max(0, acil.pathology.lary - 0.6);
   }
-  if (key === 'salbutamol' || key === 'epinephrine' || key === 'ketamine') {
+  if (key === 'salbutamol' || key === 'epinephrine' || key === 'ketamine' || key === 'magnesium_sulfate') {
     if (acil.scenarioId === 'severe_bronchospasm' || acil.scenarioId === 'anaphylaxis') {
       acil.extraBBase = Math.max(0, acil.extraBBase * (key === 'epinephrine' ? 0.35 : 0.45));
     }
   }
   if (key === 'dantrolene' && acil.scenarioId === 'mh_crisis') {
-    acil.vco2MultBase = Math.max(0.95, acil.vco2MultBase * 0.55);
+    acil.vco2MultBase = Math.max(0.75, acil.vco2MultBase * 0.62);
+    sim.mh && (sim.mh.H = Math.min(sim.mh.H, 0.45));
   }
-  if (['esmolol', 'labetalol', 'metoprolol', 'fentanyl', 'remifentanil', 'propofol'].includes(key) && acil.scenarioId === 'acute_tachycardia_htn') {
-    sim.cv.symPulse = Math.max(0, sim.cv.symPulse * (key === 'propofol' || key === 'fentanyl' || key === 'remifentanil' ? 0.5 : 0.35));
+  if (['esmolol', 'labetalol', 'metoprolol', 'fentanyl', 'remifentanil', 'propofol', 'nitroglycerin', 'nitroprusside', 'dexmedetomidine'].includes(key) && acil.scenarioId === 'acute_tachycardia_htn') {
+    sim.cv.symPulse = Math.max(0, sim.cv.symPulse * (['propofol', 'fentanyl', 'remifentanil', 'dexmedetomidine'].includes(key) ? 0.45 : 0.35));
   }
   return true;
 }

@@ -13,9 +13,9 @@ const kg = (v, w) => v * w;
 export const newFx = () => ({
   hyp: 0, anal: 0, vdOp: 0, vdHyp: 0, arDil: 0, venDil: 0, cDep: 0, cEnh: 0, alpha: 0, betaChr: 0, betaBlock: 0,
   vagalUp: 0, vagalDown: 0, symDep: 0, symAct: 0, bronchoD: 0, bronchoC: 0, hist: 0, rigid: 0, cnsTox: 0,
-  nmbEq: 0, suxEq: 0, antagOp: 0, antagBz: 0, neo: 0, condBlock: 0, hrMul: 1, antiMast: 0, antiMH: 0, antiK: 0,
-  // Müdahale bedeli: aritmojenite (0..), potasyum kayması (mmol/L, hedef), antiaritmik koruma
-  irrit: 0, kShift: 0, antiArr: 0,
+  nmbEq: 0, suxEq: 0, nmbPot: 0, antagOp: 0, antagBz: 0, neo: 0, condBlock: 0, hrMul: 1, antiMast: 0, antiMH: 0, antiK: 0,
+  // Müdahale bedeli: aritmojenite (0..), potasyum kayması (mmol/L, hedef), antiaritmik koruma, ateş düşürme, lipid sink, antifibrinolitik
+  irrit: 0, kShift: 0, antiArr: 0, antipyretic: 0, h1Block: 0, bleedMul: 0, lipidSink: 0,
 });
 const add = (o, k, x) => { o[k] += x; };
 const dil = (o, k, x) => { o[k] = 1 - (1 - o[k]) * (1 - clamp(x, 0, 0.95)); };
@@ -295,14 +295,14 @@ export const DRUGS = {
     fx(ce, cp, o) { add(o, 'bronchoD', 0.85 * hill(ce, 1.2, 1.3)); add(o, 'betaChr', 0.2 * hill(ce, 3, 1.3)); dil(o, 'arDil', 0.05 * hill(ce, 3, 1.3)); add(o, 'kShift', -0.8 * hill(ce, 3, 1.2)); add(o, 'irrit', 0.25 * hill(ce, 7, 1.5)); },
   },
   dantrolene: {
-    cls: 'mh', conc: 'mcg', injectSec: 600,
-    pk: (p) => fromCl({ v1: kg(0.3, p.wt), v2: kg(0.5, p.wt), cl1: allo(0.12, p.wt), cl2: allo(0.1, p.wt), ke0: 0.1 }),
-    fx(ce, cp, o) { add(o, 'antiMH', 0.97 * hill(ce, 2.0, 1.8)); },
+    cls: 'mh', conc: 'mcg', injectSec: 45,
+    pk: (p) => fromCl({ v1: kg(0.24, p.wt), v2: kg(0.5, p.wt), cl1: allo(0.12, p.wt), cl2: allo(0.1, p.wt), ke0: 0.35 }),
+    fx(ce, cp, o) { add(o, 'antiMH', 0.97 * hill(ce, 2.0, 1.6)); },
   },
   calcium: {
-    cls: 'ca', conc: 'ng', injectSec: 120,
+    cls: 'ca', conc: 'mcg', injectSec: 120,
     pk: (p) => fromCl({ v1: kg(0.2, p.wt), v2: kg(0.5, p.wt), cl1: allo(0.8, p.wt), cl2: allo(0.6, p.wt), ke0: 0.5 }),
-    fx(ce, cp, o) { add(o, 'antiK', 0.9 * hill(ce, 30, 1.2)); add(o, 'cEnh', 0.25 * hill(ce, 40, 1.2)); add(o, 'alpha', 0.12 * hill(ce, 60, 1.2)); add(o, 'vagalUp', 0.2 * hill(cp, 400, 2)); },
+    fx(ce, cp, o) { add(o, 'antiK', 0.9 * hill(ce, 12, 1.2)); add(o, 'cEnh', 0.25 * hill(ce, 25, 1.2)); add(o, 'alpha', 0.12 * hill(ce, 35, 1.2)); add(o, 'vagalUp', 0.18 * hill(cp, 90, 2)); },
   },
   amiodarone: {
     cls: 'antiarr', conc: 'mcg', injectSec: 120,
@@ -332,12 +332,207 @@ export const DRUGS = {
       add(o, 'hyp', 0.05 * ce / 3); add(o, 'anal', 0.2 * hill(ce, 3, 1));
     },
   },
+  ropivacaine: {
+    cls: 'la', conc: 'mcg', injectSec: 120,
+    pk: (p) => fromCl({ v1: kg(0.12, p.wt), v2: kg(0.7, p.wt), cl1: allo(0.55, p.wt), cl2: allo(0.85, p.wt), ke0: 0.4 }),
+    fx(ce, cp, o) {
+      add(o, 'cnsTox', hill(ce, 4.5, 4));
+      add(o, 'cDep', 0.55 * hill(ce, 9, 3)); add(o, 'condBlock', 0.7 * hill(ce, 8, 3)); dil(o, 'arDil', 0.22 * hill(ce, 9, 2));
+      add(o, 'irrit', 0.8 * hill(ce, 10, 3));
+    },
+  },
+  diazepam: {
+    cls: 'hyp', conc: 'ng', injectSec: 30,
+    pk: (p) => fromCl({ v1: kg(0.2, p.wt), v2: kg(0.8, p.wt), v3: kg(1.2, p.wt), cl1: allo(0.06, p.wt) * (p.flags.liver ? 0.6 : 1), cl2: allo(0.7, p.wt), cl3: allo(0.2, p.wt), ke0: 0.16 }),
+    fx(ce, cp, o) {
+      add(o, 'hyp', ce / 220);
+      o.vdHyp = Math.max(o.vdHyp, 0.42 * hill(ce, 300, 2));
+      dil(o, 'arDil', 0.1 * hill(ce, 320, 2));
+      add(o, 'symDep', 0.14 * hill(ce, 300, 1.5));
+    },
+  },
+  tramadol: {
+    cls: 'opioid', conc: 'ng', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.5, p.wt), v2: kg(2.2, p.wt), cl1: allo(0.55, p.wt) * (p.flags.ckd ? 0.7 : 1), cl2: allo(1.6, p.wt), ke0: 0.08 }),
+    fx(ce, cp, o) {
+      add(o, 'anal', 0.45 * ce / 300);
+      o.vdOp = Math.max(o.vdOp, 0.25 * hill(ce, 450, 2));
+      add(o, 'symAct', 0.08 * hill(ce, 350, 1.5));
+    },
+  },
+  dopamine: {
+    cls: 'vaso', conc: 'ng', injectSec: 15,
+    pk: (p) => fromCl({ v1: kg(0.2, p.wt), v2: kg(0.6, p.wt), cl1: allo(8, p.wt), cl2: allo(2.5, p.wt), ke0: 1.4 }),
+    fx(ce, cp, o) {
+      add(o, 'cEnh', 0.65 * hill(ce, 25, 1.3));
+      add(o, 'betaChr', 0.5 * hill(ce, 30, 1.3));
+      add(o, 'alpha', 0.85 * hill(ce, 70, 1.6));
+      add(o, 'irrit', 0.65 * hill(ce, 80, 1.6));
+    },
+  },
+  adenosine: {
+    cls: 'antiarr', conc: 'mcg', injectSec: 2,
+    pk: (p) => ({ v1: kg(0.12, p.wt), k10: 6.5, k12: 0.8, k21: 0.4, k13: 0, k31: 0, ke0: 5.5 }),
+    fx(ce, cp, o) {
+      add(o, 'condBlock', 0.9 * hill(ce, 0.08, 1.6));
+      dil(o, 'arDil', 0.22 * hill(ce, 0.12, 1.5));
+      add(o, 'bronchoC', 0.15 * hill(ce, 0.25, 1.6));
+    },
+  },
+  magnesium_sulfate: {
+    cls: 'adjunct', conc: 'mcg', injectSec: 300,
+    pk: (p) => fromCl({ v1: kg(0.16, p.wt), v2: kg(0.45, p.wt), cl1: allo(0.14, p.wt) * (p.flags.ckd ? 0.45 : 1), cl2: allo(0.4, p.wt), ke0: 0.2 }),
+    fx(ce, cp, o) {
+      dil(o, 'arDil', 0.22 * hill(ce, 140, 1.5));
+      add(o, 'bronchoD', 0.42 * hill(ce, 100, 1.4));
+      add(o, 'antiArr', 0.45 * hill(ce, 90, 1.5));
+      add(o, 'nmbPot', 0.85 * hill(ce, 110, 1.5));
+      add(o, 'condBlock', 0.1 * hill(ce, 180, 1.6));
+      add(o, 'anal', 0.18 * hill(ce, 120, 1.5));
+    },
+  },
+  furosemide: {
+    cls: 'diuretic', conc: 'mcg', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.09, p.wt), v2: kg(0.18, p.wt), cl1: allo(0.15, p.wt) * (p.flags.ckd ? 0.55 : 1), cl2: allo(0.25, p.wt), ke0: 0.12 }),
+    fx(ce, cp, o) {
+      dil(o, 'venDil', 0.22 * hill(ce, 1.8, 1.4));
+      add(o, 'kShift', -0.45 * hill(ce, 2.5, 1.4));
+    },
+  },
+  mannitol: {
+    cls: 'diuretic', conc: 'mcg', injectSec: 300,
+    pk: (p) => fromCl({ v1: kg(0.2, p.wt), v2: kg(0.4, p.wt), cl1: allo(0.18, p.wt) * (p.flags.ckd ? 0.4 : 1), cl2: allo(0.3, p.wt), ke0: 0.15 }),
+    fx(ce, cp, o) {
+      add(o, 'cEnh', 0.06 * hill(ce, 500, 1.4));
+    },
+  },
+  dexamethasone: {
+    cls: 'steroid', conc: 'mcg', injectSec: 30,
+    pk: (p) => fromCl({ v1: kg(0.2, p.wt), v2: kg(0.8, p.wt), cl1: allo(0.15, p.wt), cl2: allo(0.4, p.wt), ke0: 0.08 }),
+    fx(ce, cp, o) {
+      add(o, 'antiMast', 0.28 * hill(ce, 0.1, 1.4));
+      add(o, 'bronchoD', 0.16 * hill(ce, 0.1, 1.4));
+    },
+  },
+  hydrocortisone: {
+    cls: 'steroid', conc: 'mcg', injectSec: 45,
+    pk: (p) => fromCl({ v1: kg(0.22, p.wt), v2: kg(0.6, p.wt), cl1: allo(0.25, p.wt), cl2: allo(0.45, p.wt), ke0: 0.1 }),
+    fx(ce, cp, o) {
+      add(o, 'antiMast', 0.3 * hill(ce, 1.2, 1.4));
+      add(o, 'bronchoD', 0.18 * hill(ce, 1.2, 1.4));
+      add(o, 'alpha', 0.08 * hill(ce, 1.8, 1.5));
+    },
+  },
+  pheniramine: {
+    cls: 'antihist', conc: 'mcg', injectSec: 45,
+    pk: (p) => fromCl({ v1: kg(0.3, p.wt), v2: kg(1.1, p.wt), cl1: allo(0.22, p.wt), cl2: allo(0.5, p.wt), ke0: 0.12 }),
+    fx(ce, cp, o) {
+      add(o, 'h1Block', 0.85 * hill(ce, 0.2, 1.3));
+      add(o, 'hyp', 0.12 * hill(ce, 0.5, 1.4));
+      add(o, 'vagalDown', 0.14 * hill(ce, 0.6, 1.4));
+      dil(o, 'arDil', 0.06 * hill(ce, 1.0, 1.5));
+    },
+  },
+  ondansetron: {
+    cls: 'adjunct', conc: 'ng', injectSec: 30,
+    pk: (p) => fromCl({ v1: kg(0.35, p.wt), v2: kg(1.6, p.wt), cl1: allo(0.45, p.wt), cl2: allo(0.9, p.wt), ke0: 0.14 }),
+    fx(ce, cp, o) {
+      add(o, 'irrit', 0.05 * hill(ce, 80, 2)); // yüksek dozda QT uzaması riski
+    },
+  },
+  acetaminophen: {
+    cls: 'analgesic', conc: 'mcg', injectSec: 300,
+    pk: (p) => fromCl({ v1: kg(0.25, p.wt), v2: kg(0.7, p.wt), cl1: allo(0.28, p.wt) * (p.flags.liver ? 0.55 : 1), cl2: allo(0.5, p.wt), ke0: 0.08 }),
+    fx(ce, cp, o) {
+      add(o, 'anal', 0.24 * hill(ce, 12, 1.3));
+      add(o, 'antipyretic', 0.65 * hill(ce, 10, 1.3));
+    },
+  },
+  ketorolac: {
+    cls: 'analgesic', conc: 'mcg', injectSec: 30,
+    pk: (p) => fromCl({ v1: kg(0.15, p.wt), v2: kg(0.25, p.wt), cl1: allo(0.05, p.wt) * (p.flags.ckd ? 0.6 : 1), cl2: allo(0.15, p.wt), ke0: 0.06 }),
+    fx(ce, cp, o, p) {
+      add(o, 'anal', 0.28 * hill(ce, 0.4, 1.3));
+      if (p?.flags?.asthma) add(o, 'bronchoC', 0.18 * hill(ce, 0.6, 1.5));
+    },
+  },
+  dexketoprofen: {
+    cls: 'analgesic', conc: 'mcg', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.16, p.wt), v2: kg(0.28, p.wt), cl1: allo(0.09, p.wt) * (p.flags.ckd ? 0.6 : 1), cl2: allo(0.18, p.wt), ke0: 0.08 }),
+    fx(ce, cp, o, p) {
+      add(o, 'anal', 0.26 * hill(ce, 0.7, 1.3));
+      if (p?.flags?.asthma) add(o, 'bronchoC', 0.15 * hill(ce, 1.0, 1.5));
+    },
+  },
+  pantoprazole: {
+    cls: 'adjunct', conc: 'mcg', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.15, p.wt), v2: kg(0.2, p.wt), cl1: allo(0.14, p.wt), cl2: allo(0.2, p.wt), ke0: 0.08 }),
+    fx() {},
+  },
+  metoclopramide: {
+    cls: 'adjunct', conc: 'ng', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.5, p.wt), v2: kg(2.2, p.wt), cl1: allo(0.45, p.wt), cl2: allo(0.9, p.wt), ke0: 0.12 }),
+    fx(ce, cp, o) { add(o, 'vagalDown', 0.04 * hill(ce, 80, 1.5)); },
+  },
+  tranexamic_acid: {
+    cls: 'hemostatic', conc: 'mcg', injectSec: 300,
+    pk: (p) => fromCl({ v1: kg(0.14, p.wt), v2: kg(0.22, p.wt), cl1: allo(0.12, p.wt) * (p.flags.ckd ? 0.5 : 1), cl2: allo(0.25, p.wt), ke0: 0.12 }),
+    fx(ce, cp, o) {
+      add(o, 'bleedMul', 0.55 * hill(ce, 18, 1.3));
+      dil(o, 'arDil', 0.06 * hill(cp, 140, 2)); // hızlı bolusta hafif hipotansiyon
+    },
+  },
+  oxytocin: {
+    cls: 'obstetric', conc: 'ng', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.12, p.wt), v2: kg(0.25, p.wt), cl1: allo(1.4, p.wt), cl2: allo(0.7, p.wt), ke0: 0.6 }),
+    fx(ce, cp, o) {
+      dil(o, 'arDil', 0.34 * hill(cp, 400, 1.4));
+      add(o, 'symAct', 0.28 * hill(cp, 400, 1.4));
+    },
+  },
+  methylergonovine: {
+    cls: 'obstetric', conc: 'ng', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.25, p.wt), v2: kg(0.8, p.wt), cl1: allo(0.45, p.wt), cl2: allo(0.7, p.wt), ke0: 0.25 }),
+    fx(ce, cp, o) {
+      add(o, 'alpha', 0.65 * hill(ce, 2.5, 1.4));
+      add(o, 'vagalUp', 0.12 * hill(ce, 3.0, 1.4));
+    },
+  },
+  carboprost: {
+    cls: 'obstetric', conc: 'ng', injectSec: 60,
+    pk: (p) => fromCl({ v1: kg(0.2, p.wt), v2: kg(0.6, p.wt), cl1: allo(0.8, p.wt), cl2: allo(0.5, p.wt), ke0: 0.2 }),
+    fx(ce, cp, o, p) {
+      add(o, 'bronchoC', (p?.flags?.asthma ? 0.95 : 0.45) * hill(ce, 2.0, 1.4));
+      add(o, 'alpha', 0.18 * hill(ce, 2.5, 1.4));
+    },
+  },
+  heparin: {
+    cls: 'adjunct', conc: 'mcg', injectSec: 30,
+    pk: (p) => fromCl({ v1: kg(0.06, p.wt), v2: kg(0.05, p.wt), cl1: allo(0.08, p.wt), cl2: allo(0.1, p.wt), ke0: 0.5 }),
+    fx() {},
+  },
+  protamine: {
+    cls: 'adjunct', conc: 'mcg', injectSec: 300,
+    pk: (p) => fromCl({ v1: kg(0.12, p.wt), v2: kg(0.2, p.wt), cl1: allo(0.6, p.wt), cl2: allo(0.4, p.wt), ke0: 0.4 }),
+    fx(ce, cp, o) {
+      add(o, 'hist', 0.35 * hill(cp, 8, 1.6));
+      dil(o, 'arDil', 0.28 * hill(cp, 6, 1.5));
+      add(o, 'bronchoC', 0.25 * hill(cp, 7, 1.5));
+    },
+  },
+  lipid_emulsion: {
+    cls: 'antidote', conc: 'mcg', injectSec: 45,
+    pk: (p) => ({ v1: kg(0.12, p.wt), k10: 0.02, k12: 0.04, k21: 0.02, k13: 0, k31: 0, ke0: 0.9 }),
+    fx(ce, cp, o) {
+      add(o, 'lipidSink', clamp(hill(ce, 800, 1.2), 0, 1));
+    },
+  },
 };
 
 const NAMES = [
   [/propofol/i, 'propofol'], [/etomidat|etomidate/i, 'etomidate'], [/tiyopental|thiopental|pentothal/i, 'thiopental'], [/ketamin/i, 'ketamine'],
-  [/remifentanil|remifentanyl/i, 'remifentanil'], [/fentanil|fentanyl/i, 'fentanyl'], [/morfin|morphine/i, 'morphine'], [/petidin|pethidine|meperidin/i, 'pethidine'],
-  [/midazolam/i, 'midazolam'], [/deksmedetomidin|dexmedetomidine/i, 'dexmedetomidine'],
+  [/remifentanil|remifentanyl/i, 'remifentanil'], [/fentanil|fentanyl/i, 'fentanyl'], [/morfin|morphine/i, 'morphine'], [/petidin|pethidine|meperidin/i, 'pethidine'], [/tramadol/i, 'tramadol'],
+  [/midazolam/i, 'midazolam'], [/diazepam/i, 'diazepam'], [/deksmedetomidin|dexmedetomidine/i, 'dexmedetomidine'],
   [/rokuronyum|rocuronium/i, 'rocuronium'], [/vekuronyum|vecuronium/i, 'vecuronium'], [/sisatrak|cisatracurium/i, 'cisatracurium'], [/atrakuryum|atracurium/i, 'atracurium'],
   [/süksinil|suksinil|succinylcholine|suxamethonium/i, 'succinylcholine'],
   [/sevofluran|sevoflurane/i, 'sevoflurane'], [/desfluran|desflurane/i, 'desflurane'], [/izofluran|isoflurane/i, 'isoflurane'], [/nitrous|azot protoksit|n2o/i, 'nitrous_oxide'],
@@ -345,10 +540,22 @@ const NAMES = [
   [/atropin|atropine/i, 'atropine'], [/glikopirolat|glycopyrrolate/i, 'glycopyrrolate'],
   [/fenilefrin|phenylephrine/i, 'phenylephrine'], [/efedrin|ephedrine/i, 'ephedrine'],
   [/noradrenalin|norepinephrine|norepinefrin/i, 'norepinephrine'], [/adrenalin|epinephrine|epinefrin/i, 'epinephrine'],
-  [/vazopressin|vasopressin/i, 'vasopressin'], [/dobutamin|dobutamine/i, 'dobutamine'],
+  [/vazopressin|vasopressin/i, 'vasopressin'], [/dopamin|dopamine/i, 'dopamine'], [/dobutamin|dobutamine/i, 'dobutamine'],
   [/esmolol/i, 'esmolol'], [/labetalol/i, 'labetalol'], [/metoprolol/i, 'metoprolol'],
   [/nitrogliserin|nitroglycerin/i, 'nitroglycerin'], [/nitroprussid|nitroprusside/i, 'nitroprusside'],
-  [/amiodaron|amiodarone/i, 'amiodarone'], [/bupivakain|bupivacaine/i, 'bupivacaine_sys'], [/lidokain|lidocaine/i, 'lidocaine_sys'], [/dantrolen/i, 'dantrolene'], [/kalsiyum|calcium/i, 'calcium'], [/nalokson|naloxone/i, 'naloxone'], [/flumazenil/i, 'flumazenil'], [/salbutamol|albuterol/i, 'salbutamol'],
+  [/amiodaron|amiodarone/i, 'amiodarone'], [/adenozin|adenosine/i, 'adenosine'],
+  [/ropivakain|ropivacaine/i, 'ropivacaine'], [/bupivakain|bupivacaine/i, 'bupivacaine_sys'], [/lidokain|lidocaine/i, 'lidocaine_sys'],
+  [/dantrolen/i, 'dantrolene'], [/kalsiyum|calcium/i, 'calcium'], [/magnezyum|magnesium/i, 'magnesium_sulfate'],
+  [/nalokson|naloxone/i, 'naloxone'], [/flumazenil/i, 'flumazenil'], [/salbutamol|albuterol/i, 'salbutamol'],
+  [/furosemid|furosemide|lasix/i, 'furosemide'], [/mannitol/i, 'mannitol'],
+  [/deksametazon|dexamethasone/i, 'dexamethasone'], [/hidrokortizon|hydrocortisone/i, 'hydrocortisone'],
+  [/feniramin|pheniramine|avil/i, 'pheniramine'], [/ondansetron/i, 'ondansetron'],
+  [/parasetamol|asetaminofen|acetaminophen/i, 'acetaminophen'], [/ketorolak|ketorolac/i, 'ketorolac'], [/deksketoprofen|dexketoprofen|arveles/i, 'dexketoprofen'],
+  [/pantoprazol|pantoprazole/i, 'pantoprazole'], [/metoklopramid|metoclopramide/i, 'metoclopramide'],
+  [/traneksamik|tranexamic|txa\b/i, 'tranexamic_acid'],
+  [/oksitosin|oxytocin/i, 'oxytocin'], [/metilergonovin|methylergonovine|methergin/i, 'methylergonovine'], [/karboprost|carboprost|hemabate/i, 'carboprost'],
+  [/heparin/i, 'heparin'], [/protamin|protamine/i, 'protamine'],
+  [/intralipid|lipid[_\s]?emulsion/i, 'lipid_emulsion'],
 ];
 export function resolveDrug(name = '') {
   const hit = NAMES.find(([re]) => re.test(String(name)));

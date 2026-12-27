@@ -1,7 +1,7 @@
 import { DRUGS, resolveDrug } from './drugs.js';
 
-const FLUID = /ringer|salin|nacl|izotonik|kristaloid/i;
-const BOLUS = { mg: 1, g: 1000, mcg: 0.001, 'mg/kg': 1, 'mcg/kg': 0.001 };
+const FLUID = /ringer|salin|nacl|izotonik|kristaloid|plasmalyte|isolyte|alb[üu]min|jelatin|kolloid|d5|dekstroz\s*\+\s*%/i;
+const BOLUS = { mg: 1, g: 1000, mcg: 0.001, 'mg/kg': 1, 'mcg/kg': 0.001, mEq: 1, IU: 1, U: 1 };
 const RATES = { 'mg/dk': 1, 'mg/sa': 1 / 60, 'mcg/dk': 0.001, 'mcg/sa': 0.001 / 60,
   'mg/kg/dk': 1, 'mg/kg/sa': 1 / 60, 'mcg/kg/dk': 0.001, 'mcg/kg/sa': 0.001 / 60 };
 

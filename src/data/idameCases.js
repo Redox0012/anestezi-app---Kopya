@@ -24,9 +24,16 @@ export const CASES = [
 ];
 
 export const DRUG_OPTIONS = [
-  'Propofol', 'Etomidat', 'Ketamin', 'Fentanil', 'Remifentanil', 'Rokuronyum (Esmeron)',
-  'Süksinilkolin', 'Deksmedetomidin', 'Midazolam', 'Sevofluran', 'Desfluran', 'Bupivakain',
-  'Lidokain', 'Sugammadeks', 'Neostigmin', 'Nalokson', 'Flumazenil', 'Ondansetron', 'Deksametazon', 'Efedrin', 'Fenilefrin', 'Atropin', 'Glikopirolat', 'Parasetamol', 'Morfin', 'Traneksamik asit', 'Esmolol', 'Salbutamol', 'Adrenalin', 'Ringer Laktat', 'Petidin', 'Dantrolen', 'Kalsiyum klorür', 'Pantoprazol (mide koruyucu)', 'Diğer'
+  'Propofol', 'Etomidat', 'Ketamin', 'Tiyopental', 'Fentanil', 'Remifentanil', 'Morfin', 'Petidin', 'Tramadol',
+  'Rokuronyum (Esmeron)', 'Süksinilkolin', 'Vekuronyum', 'Sisatrakuryum',
+  'Deksmedetomidin', 'Midazolam', 'Diazepam', 'Sevofluran', 'Desfluran', 'Bupivakain', 'Ropivakain',
+  'Lidokain', 'Sugammadeks', 'Neostigmin', 'Nalokson', 'Flumazenil',
+  'Ondansetron', 'Deksametazon', 'Hidrokortizon', 'Parasetamol', 'Pantoprazol (mide koruyucu)',
+  'Efedrin', 'Fenilefrin', 'Noradrenalin', 'Adrenalin', 'Vazopressin', 'Dopamin', 'Dobutamin',
+  'Atropin', 'Glikopirolat', 'Esmolol', 'Labetalol', 'Metoprolol', 'Nitrogliserin', 'Nitroprussid', 'Amiodaron', 'Adenozin',
+  'Salbutamol', 'Magnezyum Sülfat', 'Furosemid', 'Traneksamik asit',
+  'Ringer Laktat', 'Plasma-Lyte / Isolyte', '%0.9 NaCl (İzotonik SF)', 'Albümin %5 / %20',
+  'Dantrolen', 'Kalsiyum klorür', 'Sodyum Bikarbonat', 'Intralipid %20', 'Diğer'
 ];
 
 export const VITAL_PROFILES = [

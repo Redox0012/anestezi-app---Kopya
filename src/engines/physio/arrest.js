@@ -104,14 +104,20 @@ export function classifyCause(s) {
 
 function pickRhythm(s, cause) {
   const u = s.rand();
+  const irr = s.irr ?? 0;
+  const hr = Math.max(0, s.cv.hr + ((s.cal || {}).hr || 0));
   switch (cause) {
-    case 'hyperK': return u < 0.4 ? 'vf' : u < 0.75 ? 'pea' : 'asystole';
+    case 'hyperK': return irr > 0.8 && u < 0.45 ? 'vf' : hr < 42 || u < 0.72 ? 'pea' : 'asystole';
     case 'toxicity': return u < 0.5 ? 'vf' : u < 0.85 ? 'pvt' : 'asystole';
-    case 'mh': return u < 0.6 ? 'vf' : 'pea';
+    case 'mh': return u < 0.55 ? 'vf' : 'pea';
     case 'arrhythmia': return u < 0.7 ? 'vf' : 'pvt';
-    case 'hypoxia': return s.cv.hr < 40 || u < 0.35 ? 'asystole' : 'pea';
+    case 'hypoxia': return hr < 42 || u < 0.4 ? 'asystole' : 'pea';
     case 'hypovolemia': case 'anaphylaxis': case 'obstruction': return u < 0.82 ? 'pea' : 'asystole';
-    default: return u < 0.55 ? 'vf' : 'pea';
+    default:
+      // Düşük aritmojenite ve bradikardide VF yerine asistoli / NEA daha gerçekçidir
+      if (hr < 42 && irr < 0.35) return u < 0.65 ? 'asystole' : 'pea';
+      if (irr < 0.25) return u < 0.75 ? 'pea' : 'asystole';
+      return u < 0.5 ? 'vf' : 'pea';
   }
 }
 
@@ -280,27 +286,49 @@ function achieveRosc(s, how) {
 // ---------------------------------------------------------------------------------------------
 // Acil senaryolarında motorun mutlak değerleri ile ekranda gösterilen (senaryoya kalibre) değerler farklıdır;
 // risk, hastanın EKRANDA görünen durumuna göre hesaplanır (s.cal: kalibrasyon ofsetleri).
-function riskRate(s) {
+function riskDetail(s) {
   const cv = s.cv; const r = s.resp; const cal = s.cal || {};
   const map = Math.max(0, cv.map + (cal.map || 0));
   const dbp = Math.max(0, cv.dbp + (cal.dbp || 0));
   const hr = Math.max(0, cv.hr + (cal.hr || 0));
   const sa = clamp(r.sa + (cal.sa || 0), 0, 1);
+  const pH = s.pH ?? 7.4;
+  const K = s.K ?? 4.2;
   let rate = 0;
-  if (map < 38) { const x = (38 - map) / 38; rate += x * x * 0.03 + x * 0.006; }
-  if (dbp < 28 && hr > 110) rate += ((28 - dbp) / 28) * 0.004;
-  if (sa < 0.65) rate += ((0.65 - sa) / 0.65) * 0.03;
-  if (hr < 35 && map < 50) rate += 0.004;
-  if ((s.irr ?? 0) > 0.8) rate += (s.irr - 0.8) * 0.04;
-  return rate;
+  const reasons = [];
+  if (map < 40) {
+    const x = (40 - map) / 40;
+    rate += x * x * 0.032 + x * 0.008;
+    reasons.push(`Düşük OAB (${Math.round(map)} mmHg)`);
+  }
+  if (dbp < 28 && hr > 110) {
+    rate += ((28 - dbp) / 28) * 0.004;
+    if (map >= 40) reasons.push(`Düşük diyastolik basınç (${Math.round(dbp)} mmHg)`);
+  }
+  if (sa < 0.70) {
+    rate += ((0.70 - sa) / 0.70) * 0.032;
+    reasons.push(`Ağır hipoksi (SpO₂ %${Math.round(sa * 100)})`);
+  }
+  if (hr < 36 && map < 58) {
+    rate += 0.0065;
+    reasons.push(`İnstabil bradikardi (${Math.round(hr)} bpm)`);
+  }
+  if ((s.irr ?? 0) > 0.82) {
+    rate += (s.irr - 0.82) * 0.036;
+    if (K > 6.0) reasons.push(`Hiperkalemi / aritmi riski (K⁺ ${K.toFixed(1)})`);
+    else if (pH < 7.05) reasons.push(`Ağır asidemi (pH ${pH.toFixed(2)})`);
+    else reasons.push('Yüksek aritmojenite (VT/VF riski)');
+  }
+  return { rate, reasons };
 }
 
 export function arrestStep(s, h) {
   if (s.arrest?.active) return activeStep(s, h);
-  if (s.arrestDisabled || s.t < 20) return;
-  const rate = riskRate(s);
-  if (rate > 0) s.arrestRisk = (s.arrestRisk || 0) + rate * h;
-  else s.arrestRisk = (s.arrestRisk || 0) * Math.exp(-h / 60);
+  if (s.arrestDisabled || s.t < 20) { s.riskReasons = []; return; }
+  const { rate, reasons } = riskDetail(s);
+  s.riskReasons = reasons;
+  if (rate > 0) s.arrestRisk = Math.min(1.05, (s.arrestRisk || 0) + rate * h);
+  else s.arrestRisk = (s.arrestRisk || 0) * Math.exp(-h / 35);
   if (s.arrestRisk >= 1) enterArrest(s);
 }
 
@@ -360,18 +388,29 @@ function activeStep(s, h) {
 /** Arayüz için arrest özeti */
 export function arrestSnapshot(s) {
   const a = s.arrest;
-  if (!a) return { occurred: false, active: false, count: 0, outcome: null };
+  const arrestRisk = clamp(s.arrestRisk || 0, 0, 1);
+  const riskReasons = s.riskReasons || [];
+  if (!a) return { occurred: false, active: false, count: 0, outcome: null, arrestRisk, riskReasons };
   const flow = a.cprOn && s.t >= a.pauseUntil;
+  const teamLeftSec = a.codeCalledAt !== null && !a.teamPresent && a.teamArriveAt ? Math.max(0, a.teamArriveAt - s.t) : 0;
+  const noFlowLeftSec = Math.max(0, ARREST_LIMITS.noFlowDeathSec - a.noFlowSec);
+  const totalLeftSec = Math.max(0, ARREST_LIMITS.totalDeathSec - a.sec);
   return {
     occurred: true, active: a.active, count: s.arrestCount || 1, outcome: a.outcome,
     rhythm: a.rhythm, rhythmLabel: RHYTHM_LABEL[a.rhythm], shockable: isShockable(a.rhythm),
     cprOn: a.cprOn, flow, padsOn: a.padsOn, codeCalled: a.codeCalledAt !== null, teamPresent: !!a.teamPresent,
+    teamLeftSec, noFlowLeftSec, totalLeftSec,
     sec: a.sec, cycleSec: a.cycleSec, cycleLimit: ARREST_LIMITS.cycleSec, cpp: a.cpp, quality: a.quality,
+    etco2: Math.max(0, s.resp?.etco2 || 0),
     ccf: a.sec > 0 ? a.flowSec / a.sec : 0, noFlowSec: a.noFlowSec, compSec: a.compSec,
+    fatigueWarn: a.cprOn && a.compSec >= (a.teamPresent ? 110 : 50),
     shocks: a.shocks.length, inappropriateShocks: a.inappropriateShocks,
     epiCount: a.epi.length, lastEpiAgoSec: a.epi.length ? a.sec - a.epi[a.epi.length - 1].t : null,
     amioMg: a.amio.reduce((x, y) => x + y.mg, 0),
     ventTooFast: (s.inputs.rate || 0) > 14, rhythmChecks: a.rhythmChecks,
+    causeLabel: CAUSES[a.cause]?.label || '',
+    causeFixed: CAUSES[a.cause]?.resolved(s) ?? false,
+    arrestRisk, riskReasons,
   };
 }
 

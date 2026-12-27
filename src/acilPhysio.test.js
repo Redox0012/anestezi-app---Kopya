@@ -17,7 +17,9 @@ test('Acil: hipoksemik senaryoda FiO₂ ve PEEP artışı SpO₂’yi yükseltir
 });
 
 test('Acil: solunum hızını artırmak EtCO₂’yi düşürür, azaltmak yükseltir', () => {
-  const sc = CLINICAL_SCENARIOS[0]; const iv = sc.initialVitals; const vent = createAcuteVentSettings(sc.patient, sc);
+  // Stabil dolaşımlı (arrest riski olmayan) senaryo ile ventilatör CO₂ fiziğini doğrula
+  const sc = CLINICAL_SCENARIOS.find((s) => s.id === 'acute_tachycardia_htn') || CLINICAL_SCENARIOS[0];
+  const iv = sc.initialVitals; const vent = createAcuteVentSettings(sc.patient, sc);
   const acil = createAcilPhysio(sc, vent, 1); const scen = { spo2: iv.spo2, etco2: iv.etco2, ppeak: iv.ppeak };
   const base = acilStep(acil, 30, vent, 0, scen).abs.etco2;
   vent.rate = Math.round(vent.rate * 1.8); acilStep(acil, 240, vent, 0, scen); const fast = acilStep(acil, 240, vent, 0, scen).abs.etco2;

@@ -155,9 +155,9 @@ export default function DrugCabinetForm({
               <div className="flex flex-wrap gap-1">
                 {QUICK_ACTION_GROUPS.airway.map((item) => (
                   <button
-                    key={item.label}
+                    key={item.id || item.label}
                     disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
+                    onClick={() => onApplyQuickAction(item.label, item.keywords, item.id)}
                     className="px-2.5 py-1 bg-slate-950 hover:bg-violet-900/50 text-violet-300 border border-violet-500/30 rounded text-[11px] font-bold transition-all"
                   >
                     + {item.label}
@@ -173,9 +173,9 @@ export default function DrugCabinetForm({
               <div className="flex flex-wrap gap-1">
                 {QUICK_ACTION_GROUPS.gasAndPhysical.map((item) => (
                   <button
-                    key={item.label}
+                    key={item.id || item.label}
                     disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
+                    onClick={() => onApplyQuickAction(item.label, item.keywords, item.id)}
                     className="px-2.5 py-1 bg-slate-950 hover:bg-sky-900/50 text-sky-300 border border-sky-500/30 rounded text-[11px] font-bold transition-all"
                   >
                     + {item.label}
@@ -191,9 +191,9 @@ export default function DrugCabinetForm({
               <div className="flex flex-wrap gap-1">
                 {QUICK_ACTION_GROUPS.hemorrhageAndResus.map((item) => (
                   <button
-                    key={item.label}
+                    key={item.id || item.label}
                     disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
+                    onClick={() => onApplyQuickAction(item.label, item.keywords, item.id)}
                     className="px-2.5 py-1 bg-slate-950 hover:bg-rose-900/50 text-rose-300 border border-rose-500/30 rounded text-[11px] font-bold transition-all"
                   >
                     + {item.label}
@@ -209,9 +209,9 @@ export default function DrugCabinetForm({
               <div className="flex flex-wrap gap-1">
                 {QUICK_ACTION_GROUPS.emergencyEquipment.map((item) => (
                   <button
-                    key={item.label}
+                    key={item.id || item.label}
                     disabled={!scenarioStarted || scenarioFinished}
-                    onClick={() => onApplyQuickAction(item.label, item.keywords)}
+                    onClick={() => onApplyQuickAction(item.label, item.keywords, item.id)}
                     className="transfusion-reaction-button px-2.5 py-1 bg-slate-950 hover:bg-orange-900/50 text-orange-300 border border-orange-500/30 rounded text-[11px] font-bold transition-all"
                   >
                     + {item.label}
@@ -271,7 +271,7 @@ export default function DrugCabinetForm({
                       type="button"
                       disabled={!scenarioStarted || scenarioFinished}
                       onClick={() => {
-                        onApplyQuickAction(item.label, item.keywords);
+                        onApplyQuickAction(item.label, item.keywords, item.id);
                         setCustomCommandInput('');
                       }}
                       className="flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-950/40 px-2.5 py-1.5 text-left text-[11px] font-bold text-cyan-100 transition hover:border-cyan-400/60 hover:bg-cyan-900/50 disabled:opacity-40"
@@ -281,8 +281,7 @@ export default function DrugCabinetForm({
                         {item.group === 'airway' ? 'Havayolu' :
                           item.group === 'gasAndPhysical' ? 'Gazlar / değerlendirme' :
                             item.group === 'hemorrhageAndResus' ? 'Kanama / resüsitasyon' :
-                              item.group === 'emergencyEquipment' ? 'Acil ekipman' :
-                                item.group === 'emergencyEquipment' ? 'Acil ekipman' : 'Bu vakayla ilgili'}
+                              item.group === 'emergencyEquipment' ? 'Acil ekipman' : 'Bu vakayla ilgili'}
                       </span>
                     </button>
                   ))}

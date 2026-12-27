@@ -35,7 +35,35 @@ function buildSim(patient, profile, hemoglobin, interview) {
 export function administer(sim, row, cfg = {}) {
   const input = medicationInput(row, sim.p.wt);
   if (!input.valid) return false;
-  if (input.kind === 'fluid') { giveFluid(sim, input.value, 'crystalloid'); return true; }
+  const label = String(row.drug || '');
+  if (input.kind === 'fluid') {
+    const kind = /alb[üu]min|kolloid|jelatin/i.test(label) ? 'colloid' : 'crystalloid';
+    giveFluid(sim, input.value, kind);
+    return true;
+  }
+  if (/dekstroz|dextrose/i.test(label) && (row.unit === 'g' || row.unit === 'mg')) {
+    const g = row.unit === 'mg' ? Number(row.dose) / 1000 : Number(row.dose);
+    sim.gluBolus.push({ d: 3 * g, t0: sim.t, rise: 60, tau: 1800 });
+    return true;
+  }
+  if (/bikarbonat|bicarbonate/i.test(label)) {
+    const mEq = Number(row.dose) || 0;
+    sim.resp.P1 = Math.min(160, sim.resp.P1 + mEq * 0.12);
+    sim.kBolus.push({ d: -0.5 * Math.min(2, Math.max(0.2, mEq / 50)), t0: sim.t, rise: 120, tau: 1500 });
+    sim.cv.bd = Math.max(0, sim.cv.bd - mEq * 0.12);
+    return true;
+  }
+  if (/ins[üu]lin/i.test(label) && (row.unit === 'IU' || row.unit === 'U')) {
+    const iu = Number(row.dose) || 0;
+    sim.kBolus.push({ d: -Math.min(1.4, Math.max(0.2, 0.09 * iu)), t0: sim.t, rise: 300, tau: 3600 });
+    sim.gluBolus.push({ d: -6 * iu, t0: sim.t, rise: 300, tau: 3600 });
+    return true;
+  }
+  if (/lipid|intralipid/i.test(label) && (row.unit === 'mL' || row.unit === 'mL/kg')) {
+    const ml = row.unit === 'mL/kg' ? Number(row.dose) * sim.p.wt : Number(row.dose);
+    giveDrug(sim, 'lipid_emulsion', ml * 200, { sec: 45 });
+    return true;
+  }
   if (input.kind === 'record-only') return true;
   if (input.kind === 'volatile') { setVolatile(sim, input.key, input.value); return true; }
   if (input.kind === 'infusion') { giveDrug(sim, input.key, 0, { infusion: true, rateMgPerMin: input.value }); return true; }
@@ -46,7 +74,7 @@ export function administer(sim, row, cfg = {}) {
     return true;
   }
   if (input.key === 'lidocaine_sys') { giveDrug(sim, input.key, input.value, { sec: 60 }); return true; }
-  giveDrug(sim, input.key, input.value * (input.key === 'salbutamol' ? 0.12 : 1), input.key === 'salbutamol' ? { sec: 300 } : undefined);
+  giveDrug(sim, input.key, input.value * (input.key === 'salbutamol' ? 0.12 : 1), input.key === 'salbutamol' ? { sec: 300 } : input.key === 'dantrolene' ? { sec: 45 } : undefined);
   return true;
 }
 

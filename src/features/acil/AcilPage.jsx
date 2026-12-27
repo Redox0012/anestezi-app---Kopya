@@ -65,10 +65,18 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
                         ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
                         : 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300';
                     const text = sim.isArrest ? 'ARREST' : stab < 8 ? 'KRİTİK' : stab < 15 ? 'RİSKLİ' : 'STABİL';
+                    const riskPct = Math.round((sim.arrestUi?.arrestRisk || 0) * 100);
                     return (
-                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black ${cls}`}>
-                        {text} · {stab}/20
-                      </span>
+                      <>
+                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black ${cls}`}>
+                          {text} · {stab}/20
+                        </span>
+                        {!sim.isArrest && riskPct >= 20 && (
+                          <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black ${riskPct >= 60 ? 'bg-rose-500/25 border-rose-400 text-rose-200 animate-pulse' : 'bg-amber-500/20 border-amber-400/60 text-amber-200'}`}>
+                            Arrest riski %{riskPct}
+                          </span>
+                        )}
+                      </>
                     );
                   })()}
                 </>
