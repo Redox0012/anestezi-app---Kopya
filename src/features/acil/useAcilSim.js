@@ -198,9 +198,17 @@ export function useAcilSim({ isActive, audioMuted }) {
         setVitals((prevVitals) => {
           const targets = physiologyTargetsRef.current;
           const rates = currentScenario.decayRates || {};
+          // Once the team completes a scenario's required response, stop the scripted deterioration.
+          // The physiology engine and subsequent interventions continue to drive the monitored values.
+          const responseComplete = currentScenario.requiredActions
+            .filter((action) => !action.optional)
+            .every((action) => appliedInterventions.some((done) => done.id === action.id));
+          const effectiveRates = responseComplete
+            ? Object.fromEntries(Object.keys(rates).map((key) => [key, 0]))
+            : rates;
           const dt = 1 - ((1 - 0.35) ** simulationSpeed);
           const integrated = integrateVitals(prevVitals, targets, {
-            rates, dt, drift: 0.4 * simulationSpeed,
+            rates: effectiveRates, dt, drift: 0.4 * simulationSpeed,
             bounds: {
               hr: [30, 185], rr: [2, 80], bpSys: [35, 220], bpDia: [20, 130], spo2: [40, 100],
               etco2: [10, 95], ppeak: [5, 60], temp: [30, 43, 1], bis: [0, 100], tof: [0, 100],
@@ -218,7 +226,7 @@ export function useAcilSim({ isActive, audioMuted }) {
     }
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ensureAcil yalnızca ref'lerle çalışır
-  }, [scenarioStarted, scenarioFinished, simulationPaused, simulationSpeed, currentScenario, isActive]);
+  }, [scenarioStarted, scenarioFinished, simulationPaused, simulationSpeed, currentScenario, isActive, appliedInterventions]);
 
   const resetHandoff = () => {
     setHandoffOpen(false);
