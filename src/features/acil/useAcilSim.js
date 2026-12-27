@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSettings } from '../../settings.js';
 import {
-  createAcilPhysio, acilGive, acilStep, volumeDeficitEstimate, previewAcilVentilation, getAcilHb, assessAcilDrug, relieveAcilPathology,
+  createAcilPhysio, acilGive, acilStep, previewAcilVentilation, getAcilHb, assessAcilDrug, relieveAcilPathology,
   acilArrestReport, drainAcilEvents, acilCallCode, acilStartCpr, acilStopCpr, acilRotateCompressor, acilAttachDefib, acilRhythmCheck, acilShock,
   acilForceArrest, scheduleAcilReactions, getAcilLabs, acilArrestState,
 } from '../../acilPhysio.js';
@@ -224,12 +224,10 @@ export function useAcilSim({ isActive, audioMuted }) {
         const mechanismEvents = drugEffectEventsRef.current.filter((event) => event.mechanistic);
         const pd = deriveAnestheticPharmacodynamics(mechanismEvents.map((event) => ({ drugId: event.drugId, group: event.group, strength: event.scale, startedAt: event.startedAt })), now);
         const acilEngine = ensureAcil();
-        const baseTargets = physiologyTargetsRef.current;
-        const prevOff = mechanismOffsetsRef.current;
-        const deficit = volumeDeficitEstimate(currentScenario.initialVitals, (baseTargets.hr ?? 0) - (prevOff.hr || 0), (baseTargets.bpSys ?? 0) - (prevOff.bpSys || 0));
 
-        // Gerçek fizyoloji motoru: sabit hedeflere zorlamadan ventilatör + ilaç + patoloji doğrudan etki eder
-        const eo = acilStep(acilEngine, simulationSpeed, ventRef.current, deficit, null);
+        // Gerçek fizyoloji motoru: sabit hedeflere zorlamadan ventilatör + ilaç + patoloji doğrudan etki eder.
+        // Kan hacmi açığı artık senaryo decay'inden değil, doğrudan motorun kanama/sıvı/anafilaksi/spinal fiziğinden gelir.
+        const eo = acilStep(acilEngine, simulationSpeed, ventRef.current, 0, null);
         acilAbsRef.current = eo.abs;
         const arr = eo.snap.arrestState;
         setArrestUi(arr);
@@ -304,7 +302,7 @@ export function useAcilSim({ isActive, audioMuted }) {
             const a = eo.snap;
             return {
               ...prevVitals,
-              hr: Math.round(a.hr), bpSys: Math.round(Math.max(0, a.sbp)), bpDia: Math.round(Math.max(0, a.dbp)),
+              hr: Math.round(Math.max(0, a.hr)), bpSys: Math.round(Math.max(0, a.sbp)), bpDia: Math.round(Math.max(0, a.dbp)),
               spo2: Math.round(Math.max(0, Math.min(100, eo.abs.spo2))), etco2: Math.round(Math.max(0, Math.min(95, eo.abs.etco2))),
               ppeak: Math.round(Math.max(0, Math.min(80, eo.abs.ppeak))), rr: Math.round(Math.max(0, Math.min(80, eo.abs.rr))),
             };
@@ -324,7 +322,7 @@ export function useAcilSim({ isActive, audioMuted }) {
             },
           });
           const abs = acilAbsRef.current;
-          return {
+          const nextV = {
             ...integrated,
             ...(abs ? {
               spo2: Math.round(Math.max(35, Math.min(100, abs.spo2))),
@@ -334,6 +332,14 @@ export function useAcilSim({ isActive, audioMuted }) {
             } : {}),
             tof: Math.round(Math.max(0, Math.min(100, (1 - (eo.snap?.tof?.block ?? 0)) * 100))),
           };
+          // Arrest risk değerlendirmesini monitörde fiilen gösterilen vital değerlere senkronize et
+          acilEngine.sim.cal = {
+            map: ((nextV.bpSys + 2 * nextV.bpDia) / 3) - eo.snap.map,
+            dbp: nextV.bpDia - eo.snap.dbp,
+            hr: nextV.hr - eo.snap.hr,
+            sa: (nextV.spo2 / 100) - eo.snap.sao2 / 100,
+          };
+          return nextV;
         });
       }, 1000);
     }
@@ -589,17 +595,15 @@ export function useAcilSim({ isActive, audioMuted }) {
     }
 
     const engineHandled = chosenDrug ? acilGive(acilEngine, chosenDrug, numericDose, effectiveUnit, currentScenario.patient.weight) : false;
-    const hasSimFallback = !!(chosenDrug && SIMULATED_DRUG_EFFECTS[chosenDrug.id]);
+    const hasSimFallback = !!(chosenDrug && !engineHandled && SIMULATED_DRUG_EFFECTS[chosenDrug.id]);
     if (hasSimFallback) {
       const effect = SIMULATED_DRUG_EFFECTS[chosenDrug.id];
       const ratio = doseBand?.ratio ?? 0.35;
       const profile = getPharmacologyProfile(chosenDrug.id);
       const doseScale = doseResponse(ratio) * patientSensitivity(currentScenario.patient, profile.group);
       const values = {};
-      const mechanistic = ['hypnotic', 'opioid', 'sedative', 'volatile', 'dissociative', 'neuromuscular', 'reversal'].includes(profile.group)
-        || /atropine|atropin|glycopyrrolate|glikopirolat|fenilefrin|phenylephrine|efedrin|ephedrine|adrenalin|epinephrine|noradrenalin|norepinephrine|vasopressin|esmolol|metoprolol|labetalol|salbutamol|albuterol|ringer|plasmalyte|albumin/i.test(chosenDrug.id);
-      if (!mechanistic && !engineHandled) ['hr', 'bpSys', 'bpDia', 'temp', 'bis'].forEach((key) => { if (Number.isFinite(effect[key])) values[key] = effect[key]; });
-      drugEffectEventsRef.current.push({ id: `${chosenDrug.id}-${drugEffectEventsRef.current.length}-${simulationTimeRef.current}`, drugId: chosenDrug.id, name: chosenDrug.name, group: profile.group, startedAt: simulationTimeRef.current, profile, values, scale: doseScale * repeatFactor, previousEnvelope: 0, mechanistic: mechanistic && !engineHandled });
+      ['hr', 'bpSys', 'bpDia', 'temp', 'bis'].forEach((key) => { if (Number.isFinite(effect[key])) values[key] = effect[key]; });
+      drugEffectEventsRef.current.push({ id: `${chosenDrug.id}-${drugEffectEventsRef.current.length}-${simulationTimeRef.current}`, drugId: chosenDrug.id, name: chosenDrug.name, group: profile.group, startedAt: simulationTimeRef.current, profile, values, scale: doseScale * repeatFactor, previousEnvelope: 0, mechanistic: false });
       addLog(`${chosenDrug.name} uygulandı. Dolaşım, bilinç ve ventilasyon yanıtını monitörden izle.`, 'warning');
     } else if (engineHandled && chosenDrug) {
       addLog(`${chosenDrug.name} uygulandı. Fizyoloji motoru yanıtını monitörden izle.`, 'info');

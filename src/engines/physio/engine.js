@@ -137,6 +137,19 @@ function drugStep(s, h) {
       d.a[0] -= bind; sug.a[0] -= bind * ratio;
     });
   }
+  // Lipid emülsiyonu (Intralipid): lipofilik lokal anestezikleri (bupivakain, ropivakain, lidokain) plazmadan süpürür (lipid sink)
+  const lip = s.drugs.lipid_emulsion;
+  if (lip && lip.ce > 100 && !noFlow) {
+    const sinkRate = clamp(lip.ce / 1200, 0, 1.5) * 0.045;
+    ['bupivacaine_sys', 'ropivacaine', 'lidocaine_sys'].forEach((k) => {
+      const d = s.drugs[k];
+      if (!d || d.a[0] <= 0) return;
+      const keep = Math.exp(-sinkRate * h);
+      d.a[0] *= keep;
+      d.cp *= keep;
+      d.ce *= Math.exp(-sinkRate * 0.65 * h);
+    });
+  }
 }
 
 function volatileStep(s, h) {
@@ -171,8 +184,8 @@ function collect(s) {
     let pot = 1; let ce = d.ce;
     if (d.def.cls === 'hyp' || d.def.cls === 'dissoc') pot = sens * s.p.var.hyp;
     if (d.def.cls === 'opioid') { pot = sens * s.p.var.op; ce *= 1 - antagOp; }
-    if (d.key === 'midazolam') ce *= 1 - antagBz;
-    if (['vaso', 'bb', 'vasodil'].includes(d.def.cls)) pot = s.p.var.cv;
+    if (d.key === 'midazolam' || d.key === 'diazepam') ce *= 1 - antagBz;
+    if (['vaso', 'bb', 'vasodil', 'antiarr', 'obstetric'].includes(d.def.cls)) pot = s.p.var.cv;
     d.def.fx(ce * pot, d.cp * pot, raw, p);
   });
   Object.values(s.vol).forEach((v) => {
@@ -201,7 +214,7 @@ function collect(s) {
 }
 
 function nmbBlock(s, o) {
-  const eqBase = o.nmbEq;
+  const eqBase = o.nmbEq * (1 + 0.35 * clamp(o.nmbPot || 0, 0, 1));
   const neoE = clamp(o.neo, 0, 1);
   let block = 0;
   if (eqBase > 0) {
@@ -219,7 +232,8 @@ function mechanics(s, o, inp, driveVE, vdTot, block) {
   const B = Math.max(s.bronchoSpasm, clamp(inp.extraB || 0, 0, 3));
   const lar = inp.laryngospasm || 0;
   const rigid = o.rigid;
-  const posF = inp.posFactor * (inp.pneumo ? 0.72 : 1) * (1 + 0.12 * block) * (1 - 0.65 * rigid) * (1 + 0.012 * Math.min(15, inp.peep));
+  const edemaRecruit = ((inp.extraShunt || 0) > 0.15 || (s.fluidOverload || 0) > 0.2) ? (1 + 0.025 * Math.min(12, inp.peep)) : (1 + 0.012 * Math.min(15, inp.peep));
+  const posF = inp.posFactor * (inp.pneumo ? 0.72 : 1) * (1 + 0.12 * block) * (1 - 0.65 * rigid) * edemaRecruit;
   const C = Math.max(4, p.c0 * posF * (s.react ? 1 - 0.15 * s.react.M : 1) * (s.mh ? 1 - 0.25 * s.mh.H : 1) * (1 - 0.25 * (s.vili || 0)) * (1 - 0.12 * (s.fluidOverload || 0)));
   const R = p.r0 * (1 + 4.5 * B) * (1 + 3 * o.bronchoC) * (1 - 0.4 * clamp(o.bronchoD, 0, 1)) * (1 + 8 * lar);
   const tau = (R * C) / 1000;
@@ -314,6 +328,7 @@ function sub(s, h) {
   s.fx = o;
   // hızlı yük ölçüleri
   const reactM = s.react ? s.react.M : 0;
+  void reactM;
   // ---- uyaran ve anestezi derinliği
   s.U_H = Math.max(0, o.hyp); s.U_A = Math.max(0, o.anal);
   const stimType = s.t < s.stim.until ? s.stim.type : 'none';
@@ -339,6 +354,7 @@ function sub(s, h) {
     const rc = s.react; const ageT = s.t - rc.t0;
     let target = ageT < 1800 ? rc.sev : 0;
     if (rc.kind !== 'hyperK') target *= 1 - 0.85 * o.antiMast; // mast hücre stabilizasyonu hiperkalemiyi düzeltmez
+    if (o.h1Block > 0.3) rc.h1 = true;
     if (rc.h1 && ageT > 240) target *= 0.85;
     const tau = target > rc.M ? 40 : (o.antiMast > 0.3 ? 90 : 420);
     rc.M += (target - rc.M) * (1 - Math.exp(-h / tau));
@@ -348,11 +364,14 @@ function sub(s, h) {
     }
     if (rc.kind === 'anaphylaxis') s.bronchoSpasm = clamp(0.81 * rc.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
     else if (rc.kind === 'bronchospasm') s.bronchoSpasm = clamp(rc.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
-    if (rc.kind === 'hyperK') { rc.K = rc.M * (1 - 0.9 * o.antiK); }
+    if (rc.kind === 'hyperK') {
+      // K⁺ etkisi doğrudan gerçek serum potasyumuna (5.2 mmol/L üstü) ve kalsiyum korumasına bağlıdır
+      rc.K = clamp((s.K - 5.2) / 2.2, 0, 1.2) * (1 - 0.9 * clamp(o.antiK, 0, 1));
+    }
   } else s.bronchoSpasm = clamp(s.bronchoSpasm - 0.01 * h, 0, 1);
   if (s.mh) {
     const m = s.mh; const targ = m.sev * (1 - o.antiMH);
-    m.H += (targ - m.H) * (1 - Math.exp(-h / (targ > m.H ? 360 : 240)));
+    m.H += (targ - m.H) * (1 - Math.exp(-h / (targ > m.H ? 480 : (o.antiMH > 0.3 ? 75 : 240))));
   }
   let spinalF = 0;
   if (s.spinal) {
@@ -368,10 +387,14 @@ function sub(s, h) {
     const cur = f.mL * (ret + (1 - ret) * Math.exp(-(s.t - f.t0) / f.tau));
     volAdd += cur - f.applied; f.applied = cur;
   });
+  const effBleedMlMin = inp.bleedMlMin * (1 - clamp(o.bleedMul || 0, 0, 0.6));
   cv.bv += volAdd;
-  cv.bv -= (inp.bleedMlMin * h) / 60;
+  cv.bv -= (effBleedMlMin * h) / 60;
   cv.bv += ((inp.fluidMlH * 0.3 - inp.lossMlH) * h) / 3600;
-  if (inp.bleedMlMin > 0) p.hb = Math.max(3, p.hb - (inp.bleedMlMin * h / 60) / p.bv0 * p.hb * 0.8);
+  if (effBleedMlMin > 0) p.hb = Math.max(3, p.hb - (effBleedMlMin * h / 60) / p.bv0 * p.hb * 0.8);
+  // Diüretik etkisi: furosemid plazma hacmini kademeli olarak azaltır
+  const furoCe = s.drugs.furosemide?.ce || 0;
+  if (furoCe > 0.4 && cv.bv > 0.72 * p.bv0) cv.bv -= (Math.min(450, 90 * hill(furoCe, 1.5, 1.3)) / 3600) * h;
   cv.bv = clamp(cv.bv, 0.2 * p.bv0, 1.3 * p.bv0);
 
   // ---- metabolik hızlar
@@ -450,12 +473,12 @@ function sub(s, h) {
   const dO2 = (cv.co * 10 * o2content(paO2, p.hb)) / Math.max(1, vo2);
   const dysox = clamp(1 - (dO2 / 8), 0, 1);
   cv.bd = clamp(cv.bd + (dysox * 0.5 - 0.02 * (1 - dysox)) * (h / 60), 0, 25);
-  const pH = 7.4 - 0.0085 * (r.P1 - 40) - 0.012 * cv.bd;
+  const pH = clamp(7.4 - 0.0085 * (r.P1 - 40) - 0.012 * cv.bd, 6.65, 7.75);
   r.pH = pH;
   s.pH = pH;
   const acid = clamp((7.2 - pH) / 0.25, 0, 1);
   // ---- potasyum, glukoz ve aritmojenite (müdahale bedeli)
-  const hk = s.react?.kind === 'hyperK' ? 4.2 * (s.react.K ?? 0) : 0;
+  const hk = s.react?.kind === 'hyperK' ? 3.2 * (s.react.M ?? 0) : 0;
   const kIns = s.kBolus.reduce((acc, b) => acc + b.d * (1 - Math.exp(-(s.t - b.t0) / (b.rise || 300))) * Math.exp(-(s.t - b.t0) / b.tau), 0);
   const kTarget = clamp((p.flags.ckd ? 4.7 : 4.2) + hk + clamp(0.33 * (7.4 - pH) / 0.1, -1.5, 3) + o.kShift + kIns, 2, 9.5);
   s.K += (kTarget - s.K) * (1 - Math.exp(-h / 90));
@@ -466,16 +489,17 @@ function sub(s, h) {
   s.irr += (irritabilityTarget(s) - s.irr) * (1 - Math.exp(-h / 20));
 
   // ---- dolaşım
+  const vascReactM = (s.react && ['anaphylaxis', 'histamine'].includes(s.react.kind)) ? s.react.M : 0;
   cv.vagalHyp = hypoxicDep * (p.child ? 1 : 0.55);
   const spinalDilV = 0.4 * spinalF ** 1.2; const spinalDilA = 0.3 * spinalF;
-  const arDil = 1 - (1 - o.arDil) * (1 - spinalDilA) * (1 - 0.78 * reactM) * (p.flags.sepsis ? 0.8 : 1);
-  const venDil = 1 - (1 - o.venDil) * (1 - spinalDilV) * (1 - 0.35 * reactM);
+  const arDil = 1 - (1 - o.arDil) * (1 - spinalDilA) * (1 - 0.78 * vascReactM) * (p.flags.sepsis ? 0.8 : 1);
+  const venDil = 1 - (1 - o.venDil) * (1 - spinalDilV) * (1 - 0.35 * vascReactM);
   const symDepTot = clamp(o.symDep + 0.4 * spinalF, 0, 1);
   // sempatik ton
   const barosig = clamp((p.map0 - cv.map) / p.map0, -0.4, 0.8);
   const gBR = p.baroGain * (1 - 0.65 * symDepTot) * (1 - 0.45 * clamp(o.betaBlock, 0, 1)) * (1 - 0.5 * spinalF) * (p.catecholReserve ** 0.5);
   const stimSym = 0.7 * s.stimResp;
-  const symAct = o.symAct * p.catecholReserve + cv.symPulse + (mhH ? 0.6 * mhH : 0) + (s.react ? 0.25 * s.react.M : 0) + 0.35 * hypoxicSym + 0.25 * hypercap;
+  const symAct = o.symAct * p.catecholReserve + cv.symPulse + (mhH ? 0.6 * mhH : 0) + (vascReactM ? 0.25 * vascReactM : 0) + 0.35 * hypoxicSym + 0.25 * hypercap;
   const Sbase = 1 - 0.45 * symDepTot;
   const Stgt = clamp(Sbase + gBR * barosig * 2.2 + stimSym + symAct, 0.45, 2.6);
   cv.S += (Stgt - cv.S) * (1 - Math.exp(-h / (Stgt > cv.S ? 10 : 18)));
@@ -499,11 +523,11 @@ function sub(s, h) {
   P = Math.max(0.02, (P - pmeanPen - 0.35 * r.peepi * 0.04 - 0.025 * Math.max(0, r.peepi - 8) * (1 + 2 * Math.max(0, 1 - cv.bv / p.bv0))) * (1 - 0.5 * s.tension));
   const starl = (1.45 * P) / (P + 0.45);
   const betaStim = o.betaChr;
-  const contr = clamp((1 + 0.4 * (S - 1) * (1 - 0.7 * bb)) * (1 - clamp(o.cDep, 0, 0.95)) * (1 + o.cEnh * p.catecholReserve ** 0.4) * (1 - 0.25 * bb) * (1 - 0.55 * hypoxicDep) * (1 - 0.5 * acid) * (1 - 0.35 * (s.react ? s.react.M * 0.5 : 0)) * (1 - 0.8 * (s.react?.K || 0)) * (1 - 0.4 * (s.postRosc ? s.postRosc.stun * Math.exp(-(s.t - s.postRosc.t0) / 900) : 0)), 0.1, 2.2);
+  const contr = clamp((1 + 0.4 * (S - 1) * (1 - 0.7 * bb)) * (1 - clamp(o.cDep, 0, 0.95)) * (1 + o.cEnh * p.catecholReserve ** 0.4) * (1 - 0.25 * bb) * (1 - 0.55 * hypoxicDep) * (1 - 0.5 * acid) * (1 - 0.35 * (vascReactM * 0.5)) * (1 - 0.55 * (s.react?.K || 0)) * (1 - 0.4 * (s.postRosc ? s.postRosc.stun * Math.exp(-(s.t - s.postRosc.t0) / 900) : 0)), 0.1, 2.2);
   const alphaTot = clamp(o.alpha, 0, 1.2);
   const svrNew = p.svr0 * (1 + 0.5 * (S - 1)) * (1 + alphaTot) * (1 - arDil) * (1 - 0.2 * acid);
   // HR
-  const vag = clamp(o.vagalUp + cv.vagalHyp + (inp.vagalStim || 0) + (0.9 * s.react?.K || 0) - o.vagalDown, -0.9, 1.5);
+  const vag = clamp(o.vagalUp + cv.vagalHyp + (inp.vagalStim || 0) + (0.55 * s.react?.K || 0) - o.vagalDown, -0.9, 1.5);
   const ageVag = clamp(1 - 0.012 * (p.age - 30), 0.45, 1.6);
   let hrT = p.hr0 * (1 + 0.6 * (S - 1) * (1 - 0.7 * bb)) * (1 + 0.35 * betaStim * (1 - 0.9 * bb)) * (1 - 0.3 * bb);
   hrT *= vag > 0 ? 1 - 0.5 * clamp(vag, 0, 1.2) : 1 + 0.55 * Math.min(0.9, -vag) * ageVag;
@@ -529,7 +553,8 @@ function sub(s, h) {
   cv.dbp = cv.map - pp / 3; cv.sbp = cv.dbp + pp;
   cv.pp = pp;
   // ---- sıcaklık
-  const heatLoss = (uh > 0.25 ? 0.9 : 0.25) * inp.exposure * (inp.warming ? 0.1 : 1) - (mhH ? 6 * mhH : 0);
+  const antiPyreticCool = s.temp > 37.2 ? 1.8 * clamp(o.antipyretic || 0, 0, 1) : 0;
+  const heatLoss = (uh > 0.25 ? 0.9 : 0.25) * inp.exposure * (inp.warming ? 0.1 : 1) + antiPyreticCool - (mhH ? 6 * mhH : 0);
   s.temp = clamp(s.temp - (heatLoss / 3600) * h + (inp.warming && s.temp < 36.2 ? 0.4 / 3600 * h : 0), 30, 43);
   // olaylar
   cv.collapse = cv.map < 30 || hrF < 20;

@@ -82,8 +82,8 @@ export const matchesVentCheck = (ventCheck, ventSettings) => {
 export const categoryIcon = (c = '') => (/İnhalasyon/.test(c) ? '🫁' : /İndüksiyon|Hipnotik/.test(c) ? '💉' : /Opioid/.test(c) ? '💊' : /Non-opioid/.test(c) ? '🩹' : /Kas Gevşetici/.test(c) ? '💪' : /Antidot|Antagonist|Antikoag/.test(c) ? '🛡️' : /Lokal/.test(c) ? '🧊' : /Vazoaktif|Kardiyo/.test(c) ? '❤️' : /Antiaritmik/.test(c) ? '⚡' : /Sıvı/.test(c) ? '💧' : /Elektrolit/.test(c) ? '🧂' : /Obstetrik/.test(c) ? '🤰' : /Bronko/.test(c) ? '🌬️' : /Diüretik/.test(c) ? '🚰' : /Kortiko/.test(c) ? '🧪' : /Antiemetik/.test(c) ? '🤢' : /Sedatif|Anksiyolitik/.test(c) ? '😴' : '💊');
 
 // Arrest sırasında ACLS sabit dozları (kg'a göre değil): adrenalin 1 mg, amiodaron 300 mg, CaCl₂ 1 g, bikarbonat 50 mEq
-export const ARREST_REFERENCE_DOSE = { adrenaline: 1, amiodarone: 300, calcium_chloride: 1000, sodium_bicarbonate: 50, lidocaine: 100 };
-export const ARREST_DRUG_IDS = new Set(['adrenaline', 'amiodarone', 'lidocaine', 'vasopressin', 'calcium_chloride', 'calcium_gluconate', 'sodium_bicarbonate', 'lipid_emulsion', 'noradrenaline', 'magnesium_sulfate', 'atropine', 'dextrose', 'regular_insulin']);
+export const ARREST_REFERENCE_DOSE = { adrenaline: 1, amiodarone: 300, lidocaine: 100, calcium_chloride: 1000, calcium_gluconate: 3000, sodium_bicarbonate: 50 };
+export const ARREST_DRUG_IDS = new Set(['adrenaline', 'amiodarone', 'lidocaine', 'vasopressin', 'calcium_chloride', 'calcium_gluconate', 'sodium_bicarbonate', 'lipid_emulsion', 'noradrenaline', 'magnesium_sulfate', 'atropine', 'dextrose', 'regular_insulin', 'fluid_ringer', 'fluid_sf', 'plasmalyte', 'albumin']);
 
 export const doseSimulationBand = (drug, dose, unit, weight, { arrest = false } = {}) => {
   if (arrest && drug && ARREST_REFERENCE_DOSE[drug.id] && weight && dose > 0) {

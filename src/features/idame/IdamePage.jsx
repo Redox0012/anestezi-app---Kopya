@@ -12,7 +12,8 @@ import { EventModal, planEvents, pickEvent, rememberEvent } from '../../IdameEve
 import { applyClick, getAudio, sting } from '../../monitorSound.js';
 import Ventilator from '../../Ventilator.jsx';
 import { scoreIdame } from '../../DrugKnowledge.js';
-import { calculateMap, startRecruitment } from '../../engines/physio/index.js';
+import { calculateMap, startRecruitment, callCode, startCpr, stopCpr, rotateCompressor, attachDefibrillator, rhythmCheck, defibrillate } from '../../engines/physio/index.js';
+import ArrestPanel from '../acil/ArrestPanel.jsx';
 import { administer, useIdamePhysio } from '../../useIdamePhysio.js';
 import { useSettings } from '../../settings.js';
 import MiniVitalsMonitor from '../../components/monitor/MiniVitalsMonitor.jsx';
@@ -316,25 +317,33 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
                 )}
               </div>
 
-              {findings.length > 0 && step !== 'review' && (
-                <div className={`idame-lethal ${arrest ? 'dead' : ''}`} role="alert">
+              {findings.length > 0 && step !== 'review' && !arrest && (
+                <div className="idame-lethal" role="alert">
                   <b>Hasta gözlemi</b>
                   <span>{findings.join(' ')}</span>
-                  {arrest && (
-                    <button
-                      type="button"
-                      className="idame-add-button"
-                      onClick={() => {
-                        applyClick();
-                        administer(physio.sim, { drug: 'Adrenalin', dose: 1, unit: 'mg' }, { airway });
-                        administer(physio.sim, { drug: 'Ringer Laktat', dose: 500, unit: 'mL' }, { airway });
-                        setVentSettings((prev) => ({ ...prev, fio2: 100 }));
-                      }}
-                    >
-                      KPR / Acil Destek (Adrenalin 1 mg + 500 mL RL + %100 O₂)
-                    </button>
-                  )}
                 </div>
+              )}
+
+              {step !== 'anamnesis' && step !== 'review' && (
+                <ArrestPanel
+                  arrest={physioSnap.arrestState}
+                  disabled={!started || paused}
+                  onAction={(kind) => {
+                    applyClick();
+                    if (kind === 'code') callCode(physio.sim);
+                    else if (kind === 'cpr') startCpr(physio.sim);
+                    else if (kind === 'cpr-stop') stopCpr(physio.sim);
+                    else if (kind === 'rotate') rotateCompressor(physio.sim);
+                    else if (kind === 'pads') attachDefibrillator(physio.sim);
+                    else if (kind === 'check') rhythmCheck(physio.sim);
+                    else if (kind === 'shock') defibrillate(physio.sim, 200);
+                  }}
+                  onDrug={(drugId, dose, unit) => {
+                    applyClick();
+                    const map = { adrenaline: 'Adrenalin', amiodarone: 'Amiodaron', lidocaine: 'Lidokain', calcium_chloride: 'Kalsiyum klorür', sodium_bicarbonate: 'Sodyum Bikarbonat', fluid_ringer: 'Ringer Laktat', lipid_emulsion: 'Intralipid %20' };
+                    administer(physio.sim, { drug: map[drugId] || drugId, dose, unit }, { airway });
+                  }}
+                />
               )}
 
               {step !== 'anamnesis' && (
@@ -402,6 +411,7 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
                   drugOptions={DRUG_OPTIONS}
                   soundEnabled={soundEnabled}
                   analgesia={physioSnap.analgesia}
+                  ventSettings={ventSettings}
                   onApplyDrug={(drug, dose, unit) => administer(physio.sim, { drug, dose, unit }, { airway })}
                   onOpenVentilatorSettings={() => setVentSettingsOpen(true)}
                   onFinish={(res) => { setEventResults((previous) => [...previous, res]); setActiveEvent(null); }}
