@@ -29,13 +29,13 @@ const CPP_REF = 15; // mmHg; AHA: ROSC için ≥15 mmHg koroner perfüzyon bası
 
 /** Geri döndürülebilir nedenler: çözülme durumu doğrudan hasta fizyolojisinden okunur. */
 export const CAUSES = {
-  hypoxia: { label: 'Hipoksi', hint: 'Havayolunu aç, oksijenli ventilasyon sağla (%100 O₂).', resolved: (s) => s.inputs.fio2 >= 0.5 && (s.inputs.laryngospasm || 0) < 0.05 && (s.inputs.extraB || 0) < 1.5 && (s.resp.rr * s.resp.vt) / 1000 >= 1.2 },
-  hypovolemia: { label: 'Hipovolemi / kanama', hint: 'Kanamayı kontrol et, hızlı sıvı/kan ver.', resolved: (s) => s.cv.bv / s.p.bv0 >= 0.85 && (s.inputs.bleedMlMin || 0) <= 0 },
+  hypoxia: { label: 'Hipoksi', hint: 'Havayolunu aç, oksijenli ventilasyon sağla (%100 O₂).', resolved: (s) => s.inputs.fio2 >= 0.5 && (s.inputs.laryngospasm || 0) < 0.18 && (s.inputs.extraB || 0) < 1.8 && (s.resp.rr * s.resp.vt) / 1000 >= 1.2 },
+  hypovolemia: { label: 'Hipovolemi / kanama', hint: 'Kanamayı kontrol et, hızlı sıvı/kan ver.', resolved: (s) => s.cv.bv / s.p.bv0 >= 0.78 && (s.inputs.bleedMlMin || 0) <= 0 },
   hyperK: { label: 'Hiperkalemi', hint: 'Kalsiyum, insülin+dekstroz, bikarbonat, hiperventilasyon.', resolved: (s) => (s.K ?? 4.2) < 6.0 },
-  toxicity: { label: 'Lokal anestezik toksisitesi (LAST)', hint: 'Lipid emülsiyonu; adrenalin dozunu küçük tut.', resolved: (s) => (s.drugs.bupivacaine_sys?.ce ?? 0) < 2.5 && (s.drugs.lidocaine_sys?.ce ?? 0) < 8 },
-  obstruction: { label: 'Obstrüktif neden (pnömotoraks / hava hapsi / tüp)', hint: 'İğne dekompresyonu, bronkodilatasyon/ayırma, tüp kontrolü.', resolved: (s) => !s.inputs.pneumo && s.bronchoSpasm < 0.4 && s.resp.peepi < 6 && (s.inputs.extraB || 0) < 1.5 },
-  anaphylaxis: { label: 'Anafilaksi', hint: 'Alerjeni kes, adrenalin, sıvı.', resolved: (s) => (s.react?.M ?? 0) < 0.35 },
-  mh: { label: 'Malign hipertermi', hint: 'Uçucuyu kapat, dantrolen, soğutma, hiperventilasyon.', resolved: (s) => (s.mh?.H ?? 0) < 0.3 },
+  toxicity: { label: 'Lokal anestezik toksisitesi (LAST)', hint: 'Lipid emülsiyonu; adrenalin dozunu küçük tut.', resolved: (s) => (s.drugs.bupivacaine_sys?.ce ?? 0) < 2.8 && (s.drugs.lidocaine_sys?.ce ?? 0) < 8 },
+  obstruction: { label: 'Obstrüktif neden (pnömotoraks / hava hapsi / tüp)', hint: 'İğne dekompresyonu, bronkodilatasyon/ayırma, tüp kontrolü.', resolved: (s) => !s.inputs.pneumo && s.bronchoSpasm < 0.4 && s.resp.peepi < 6 && (s.inputs.extraB || 0) < 1.8 },
+  anaphylaxis: { label: 'Anafilaksi', hint: 'Alerjeni kes, adrenalin, sıvı.', resolved: (s) => (s.react?.M ?? 0) < 0.42 },
+  mh: { label: 'Malign hipertermi', hint: 'Uçucuyu kapat, dantrolen, soğutma, hiperventilasyon.', resolved: (s) => (s.mh?.H ?? 0) < 0.42 },
   arrhythmia: { label: 'Primer aritmi / aritmojenik tetikleyici', hint: 'Defibrilasyon, antiaritmik.', resolved: () => true },
   cardiac: { label: 'Kardiyak (iskemi / yetersizlik)', hint: 'Yüksek kaliteli KPR, ritme uygun tedavi.', resolved: () => true },
 };
@@ -204,8 +204,9 @@ export function rhythmCheck(s) {
   a.pauseUntil = Math.max(a.pauseUntil, s.t + ARREST_LIMITS.checkPauseSec);
   a.rhythmChecks += 1; a.cycleSec = 0; a.compSec = 0;
   const rc = roscScore(s);
-  const thr = isShockable(a.rhythm) ? 0.62 : a.rhythm === 'pea' ? 0.58 : 0.66;
+  const thr = isShockable(a.rhythm) ? 0.65 : a.rhythm === 'pea' ? 0.54 : 0.62;
   if (!isShockable(a.rhythm) && rc.score + jitter(s) >= thr) { achieveRosc(s, 'kontrol'); return { ok: true, rosc: true, rhythm: a.rhythm }; }
+  if (isShockable(a.rhythm) && a.shocks.length > 0 && rc.score + jitter(s) >= 0.72) { achieveRosc(s, 'kontrol'); return { ok: true, rosc: true, rhythm: a.rhythm }; }
   return { ok: true, rosc: false, rhythm: a.rhythm, shockable: isShockable(a.rhythm), pulse: false };
 }
 
@@ -258,16 +259,17 @@ const jitter = (s) => (s.rand() - 0.5) * 0.06;
 export function roscScore(s) {
   const a = s.arrest;
   const fixed = CAUSES[a.cause].resolved(s);
-  const perf = clamp((a.cpp - 8) / 20, 0, 1);
-  const epiEffect = clamp(s.fx?.alpha || 0, 0, 1);
-  let score = 0.34 * perf + (fixed ? 0.3 : 0) + 0.1 * epiEffect;
-  if (a.rhythm === 'pea') score += 0.1;
-  score -= 0.25 * clamp(a.noFlowSec / 300, 0, 1);
-  score -= 0.2 * clamp((a.sec - 300) / 1200, 0, 1);
-  score -= s.pH < 7.0 ? 0.15 : s.pH < 7.15 ? 0.07 : 0;
+  const perf = clamp((a.cpp - 6) / 18, 0, 1);
+  const epiGivenWithFlow = a.epi.some((e) => e.flow) ? 0.35 : 0;
+  const epiEffect = Math.max(clamp(s.fx?.alpha || 0, 0, 1), epiGivenWithFlow);
+  let score = 0.38 * perf + (fixed ? 0.35 : 0) + 0.15 * epiEffect;
+  if (a.rhythm === 'pea') score += 0.08;
+  score -= 0.22 * clamp(a.noFlowSec / 300, 0, 1);
+  score -= 0.15 * clamp((a.sec - 300) / 1200, 0, 1);
+  score -= s.pH < 7.0 ? 0.12 : s.pH < 7.15 ? 0.05 : 0;
   score -= (s.K ?? 4.2) > 6.5 ? 0.08 : 0;
   score -= 0.04 * a.inappropriateShocks;
-  return { score, fixed, perf, epiEffect };
+  return { score: clamp(score, 0, 1), fixed, perf, epiEffect };
 }
 
 function achieveRosc(s, how) {
@@ -377,8 +379,9 @@ function activeStep(s, h) {
 
   // --- Spontan ROSC (arter hattı/EtCO₂ sıçraması ile fark edilir)
   const roscCand = roscScore(s);
-  const thr = isShockable(a.rhythm) ? 0.78 : a.rhythm === 'pea' ? 0.7 : 0.78;
-  if (flow && roscCand.score >= thr) { a.autoRosc += h; if (a.autoRosc >= 20) { achieveRosc(s, 'spontan'); return; } } else a.autoRosc = 0;
+  const shockableNeedsShock = isShockable(a.rhythm) && a.shocks.length === 0;
+  const thr = isShockable(a.rhythm) ? 0.72 : a.rhythm === 'pea' ? 0.60 : 0.66;
+  if (flow && !shockableNeedsShock && roscCand.score >= thr) { a.autoRosc += h; if (a.autoRosc >= 12) { achieveRosc(s, 'spontan'); return; } } else a.autoRosc = 0;
 
   // --- Sonlanma kriterleri
   if (a.noFlowSec > ARREST_LIMITS.noFlowDeathSec) { endEpisode(s, 'exitus'); pushEvent(s, 'exitus', 'Uzun süreli akışsızlık: hasta kaybedildi (exitus).', 'critical'); return; }

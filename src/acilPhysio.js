@@ -303,6 +303,7 @@ export function relieveAcilPathology(acil, actionId) {
     acil.pathology.tubeKink = false;
     acil.extraBBase = Math.max(0, acil.extraBBase * 0.15);
     acil.extraShuntBase = Math.max(0, acil.extraShuntBase * 0.45);
+    acil.etcoScale = 1 + (acil.etcoScale - 1) * 0.2;
   }
   if (actionId === 'aspiration_pos' && sim.react?.kind === 'aspiration') {
     sim.react.sev = Math.min(sim.react.sev, 0.5);
@@ -448,14 +449,22 @@ export function acilGive(acil, drug, dose, unit, wt) {
     if (key === 'succinylcholine') acil.pathology.lary = 0;
     else if (key === 'propofol') acil.pathology.lary = Math.max(0, acil.pathology.lary - 0.6);
   }
+  if (key === 'sugammadex' && acil.scenarioId === 'residual_nmb') {
+    acil.etcoScale = 1 + (acil.etcoScale - 1) * 0.25;
+  }
   if (key === 'salbutamol' || key === 'epinephrine' || key === 'ketamine' || key === 'magnesium_sulfate') {
     if (acil.scenarioId === 'severe_bronchospasm' || acil.scenarioId === 'anaphylaxis') {
       acil.extraBBase = Math.max(0, acil.extraBBase * (key === 'epinephrine' ? 0.35 : 0.45));
+      acil.etcoScale = 1 + (acil.etcoScale - 1) * 0.35;
+      if (sim.react && (sim.react.kind === 'bronchospasm' || sim.react.kind === 'anaphylaxis')) {
+        sim.react.sev = Math.max(0.1, sim.react.sev * 0.45);
+        sim.react.M = Math.max(0.1, sim.react.M * 0.5);
+      }
     }
   }
   if (key === 'dantrolene' && acil.scenarioId === 'mh_crisis') {
-    acil.vco2MultBase = Math.max(0.75, acil.vco2MultBase * 0.62);
-    sim.mh && (sim.mh.H = Math.min(sim.mh.H, 0.45));
+    acil.vco2MultBase = Math.max(0.55, acil.vco2MultBase * 0.5);
+    if (sim.mh) sim.mh.H = Math.min(sim.mh.H, 0.32);
   }
   if (['esmolol', 'labetalol', 'metoprolol', 'fentanyl', 'remifentanil', 'propofol', 'nitroglycerin', 'nitroprusside', 'dexmedetomidine'].includes(key) && acil.scenarioId === 'acute_tachycardia_htn') {
     sim.cv.symPulse = Math.max(0, sim.cv.symPulse * (['propofol', 'fentanyl', 'remifentanil', 'dexmedetomidine'].includes(key) ? 0.45 : 0.35));
@@ -513,10 +522,10 @@ export function acilStep(acil, dtSec, vent, deficit = 0, scen = null) {
 
   // EtCO₂ ölçeği MH/hiperventilasyon düzelince 1'e yumuşakça yaklaşır (ham değere göre)
   const rawInitEtco = acil.initEtco2Raw ?? acil.initEtco2;
-  const etcoRecover = acil.initEtco2 > 45 && rawInitEtco > 0 && s.etco2 < rawInitEtco * 0.85
-    ? clamp((rawInitEtco - s.etco2) / Math.max(5, rawInitEtco * 0.45), 0, 1)
+  const etcoRecover = acil.initEtco2 > 45 && rawInitEtco > 0 && s.etco2 < rawInitEtco * 0.92
+    ? clamp((rawInitEtco - s.etco2) / Math.max(5, rawInitEtco * 0.38), 0, 1)
     : 0;
-  const effEtcoScale = 1 + (acil.etcoScale - 1) * (1 - etcoRecover * 0.65);
+  const effEtcoScale = 1 + (acil.etcoScale - 1) * (1 - etcoRecover * 0.95);
 
   return {
     hr: s.hr - hRef.hr,

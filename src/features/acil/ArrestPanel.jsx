@@ -130,14 +130,27 @@ export default function ArrestPanel({ arrest, onAction, onDrug, disabled }) {
         </div>
       </div>
 
-      <div className="text-[10px] text-slate-300">
-        {!arrest.cprOn
-          ? '⚠ KPR yapılmıyor: kan akışı yok, ilaçlar kalbe ulaşmıyor ve akışsız süre işliyor!'
-          : !arrest.flow
-            ? '⏸ Duraklama (şok/ritim kontrolü): kompresyonlara hemen dön.'
-            : `KPR kalitesi %${Math.round(arrest.quality * 100)} · ${arrest.teamPresent ? 'Ekip burada (düşük yorgunluk)' : arrest.codeCalled ? `Ekip geliyor (${fmt(arrest.teamLeftSec || 0)})` : 'Tek kişi — ekip çağır'}`}
-        {arrest.fatigueWarn ? ' · ⚠ Kompresör yoruldu — değiştir!' : ''}
-        {arrest.ventTooFast ? ' · ⚠ Ventilasyon > 14/dk: hiperventilasyon KPP’yi düşürür (≈10/dk).' : ''}
+      <div className="text-[10px] text-slate-300 space-y-1">
+        <div>
+          {!arrest.cprOn
+            ? '⚠ KPR yapılmıyor: kan akışı yok, ilaçlar kalbe ulaşmıyor ve akışsız süre işliyor!'
+            : !arrest.flow
+              ? '⏸ Duraklama (şok/ritim kontrolü): kompresyonlara hemen dön.'
+              : `KPR kalitesi %${Math.round(arrest.quality * 100)} · ${arrest.teamPresent ? 'Ekip burada (düşük yorgunluk)' : arrest.codeCalled ? `Ekip geliyor (${fmt(arrest.teamLeftSec || 0)})` : 'Tek kişi — ekip çağır'}`}
+          {arrest.fatigueWarn ? ' · ⚠ Kompresör yoruldu — değiştir!' : ''}
+          {arrest.ventTooFast ? ' · ⚠ Ventilasyon > 14/dk: hiperventilasyon KPP’yi düşürür (≈10/dk).' : ''}
+        </div>
+        {arrest.flow && (
+          <div className={`font-semibold ${arrest.causeFixed && cppOk && (!arrest.shockable || arrest.shocks > 0) ? 'text-emerald-300' : 'text-amber-200'}`}>
+            {arrest.shockable && arrest.shocks === 0
+              ? '→ ROSC durumu: Şoklanabilir ritim — pedleri bağlayıp Şok (200 J) uygula.'
+              : !cppOk
+                ? '→ ROSC durumu: KPP < 15 mmHg — Adrenalin 1 mg IV ver, ekip çağır ve ventilasyon hızını ≈10/dk tut.'
+                : !arrest.causeFixed
+                  ? '→ ROSC durumu: KPR ve KPP iyi, ancak altta yatan geri döndürülebilir neden (5H/5T) henüz tam düzelmedi.'
+                  : '→ ROSC durumu: KPR ve neden tedavisi yerinde — KPR’ye devam et / ritim kontrolü yap, ROSC bekleniyor.'}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
