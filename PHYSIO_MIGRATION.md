@@ -6,10 +6,6 @@
 ve zaman ilerlemesini yalnızca `engine.js` yönetir. Hasta, ilaç, risk,
 ventilatör ve ilaç girdisi modülleri aynı klasörde kalır.
 
-- `arrest.js` perioperatif kardiyak arrest modelidir: risk entegratörü, ritim, KPR/CPP,
-  defibrilasyon, ROSC/exitus ve geri döndürülebilir nedenlerin fizyolojiden okunması.
-  `engine.js` her alt adımın sonunda `arrestStep` çağırır. Acil'de risk, senaryoya
-  kalibre (ekranda görünen) değerlerle hesaplanır (`sim.cal`).
 - `exposure.js` göreli eğitim maruziyeti, doz yanıtı, duyarlılık ve etkileşim
   yardımcılarını içerir.
 - `teachingResponse.js` tanınmayan ilaçlarda ve eğitim değerlendirmesinde
@@ -40,8 +36,8 @@ ilaç girdisi ve ventilatör değişiklikleriyle kaydedildi.
 `migration-baseline.json` ile karşılaştırır. Aynı test dosyası eski
 solunum yardımcısından kaydedilen 54 hız/hacim örneğini de doğrular.
 
-Geçiş sırasında eski kaynaklar ayrı bir yerel kopyada çalıştırıldı. Acil
-senaryosu (o sırada 21) ve 74 ilaç için üç zaman noktasında doz yanıtı, maruziyet ve
+Geçiş sırasında eski kaynaklar ayrı bir yerel kopyada çalıştırıldı. 21 Acil
+senaryosu ve 74 ilaç için üç zaman noktasında doz yanıtı, maruziyet ve
 mekanizma çıktıları karşılaştırıldı. 687 karşılaştırma eşit sonuç verdi.
 Bu tek seferlik karşılaştırma eski motor dosyaları silinmeden yapıldı.
 
@@ -60,11 +56,3 @@ Karşılaştırmalar örnek senaryoları kapsar. Tüm olası hasta ve ilaç
 birleşimlerini veya klinik doğruluğu kanıtlamaz. Eğitim modelleri ve
 senaryo uyumluluk hesapları için uzman incelemesi ve etkileşimli ekran
 kontrolü hâlâ gereklidir.
-
-## Arrest sürümü sonrası taban dosyası
-
-2.12.0'da arrest, K⁺/glukoz/aritmojenite, ventilatör bedelleri ve arrestte akışa bağlı
-EtCO₂ eklendi. Parite vakaları şok/hipovolemili senaryolarda 100 mg propofol verdiği için
-artık arrest ile sonuçlanabilir; `migration-baseline.json` bu davranış değişikliğiyle
-bilinçli olarak yeniden üretildi. Ham ilaç/maruziyet/mekanizma eşitlikleri
-(`scenario-preview-baseline.json`, doz yanıtı örnekleri) değişmedi.
