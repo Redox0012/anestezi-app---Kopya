@@ -156,7 +156,7 @@ export default function AcilDebrief({
           </div>
         </div>
         <ul className="space-y-2 text-xs leading-relaxed text-slate-200">
-          {offlineDebrief.map((line, index) => <li key={index} className="flex gap-2"><span className="text-violet-300 font-black">•</span><span>{line}</span></li>)}
+          {(offlineDebrief || []).map((line, index) => <li key={index} className="flex gap-2"><span className="text-violet-300 font-black">•</span><span>{line}</span></li>)}
         </ul>
       </section>
 
@@ -196,7 +196,7 @@ export default function AcilDebrief({
             {latestBloodGasSample ? `Son kan gazı örneği · ${latestBloodGasSample.time}` : 'Başlangıç kan gazı / laboratuvar yorumu'}
           </h4>
           <div className="flex flex-wrap gap-1.5">
-            {displayedBloodGas.map((item) => (
+            {(displayedBloodGas || []).map((item) => (
               <span key={item.label} className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] font-mono text-slate-200">
                 <span className="text-slate-500">{item.label} </span>{item.value} {item.unit}
               </span>
@@ -219,7 +219,7 @@ export default function AcilDebrief({
             {appliedInterventions.length === 0 ? (
               <p className="text-slate-500 italic">Doğru adım uygulanmadı.</p>
             ) : (
-              appliedInterventions.map((item) => (
+              (appliedInterventions || []).map((item) => (
                 <div key={item.id} className="bg-slate-950 p-2.5 rounded-lg border border-emerald-500/30">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-emerald-200">{item.label}</span>
@@ -248,7 +248,7 @@ export default function AcilDebrief({
             {incorrectActionCount === 0 ? (
               <p className="text-slate-500 italic">Gereksiz hamle yapılmadı.</p>
             ) : (
-              rawActionLog.filter((action) => !action.isCorrect).map((item, idx) => (
+              (rawActionLog || []).filter((action) => !action.isCorrect).map((item, idx) => (
                 <div key={idx} className="bg-slate-950 p-2.5 rounded-lg border border-rose-500/30">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-rose-200">{item.label}</span>

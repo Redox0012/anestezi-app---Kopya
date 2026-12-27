@@ -263,7 +263,7 @@ export default function IdameMonitor({ vitals, rr, limits, sensors, lockSensors 
         </div>
       </div>
       {extras && extras.length > 0 && (
-        <div className="mon-extra">{extras.map((x) => (
+        <div className="mon-extra">{(extras || []).map((x) => (
           <div key={x.label} className={`mon-extra-item ${x.warn ? 'warn' : ''}`}><small>{x.label}</small><strong style={{ color: x.color }}>{x.value}</strong><em>{x.unit}</em></div>
         ))}</div>
       )}
