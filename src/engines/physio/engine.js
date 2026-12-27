@@ -3,6 +3,7 @@
 import { clamp, hill, mulberry32, randn, o2sat, o2content, po2FromContent } from './util.js';
 import { buildPatient } from './patient.js';
 import { DRUGS, newFx, resolveDrug } from './drugs.js';
+import { arrestStep, pendingStep, irritabilityTarget, arrestSnapshot, pushEvent } from './arrest.js';
 
 const H = 0.5; // alt adım (sn)
 // Eğitim simülasyonunda ventilasyon ayarı değişikliklerinin gaz değişimine yansımasını
@@ -33,8 +34,12 @@ export function createPhysio(rawPatient, base = {}, opts = {}) {
     resp: { P1: 40, B2: 40, fao2: 0.14, spo2: 0.98, sa: 0.98, v0, ve0, va0, C1, C2: 12 * C1, g: (4 * v0) / 200, rr: p.rr0, vt: ve0 / p.rr0 * 1000, ve: ve0, va: va0, fads: 0.05, ppeak: 0, pplat: 0, peepi: 0, pmean: 0, pao2: 95, etco2: 38, vdTot: p.vdAnat },
     temp: base.temp || 36.6, t0Temp: base.temp || 36.6, nmbBlock: 0, nmbCountReady: 0, bis: 96, sedation: 0, analgesia: 0,
     recruit: 0, fx: newFx(), U_H: 0, U_A: 0, vdTot: 0, bronchoSpasm: 0, rigid: 0, extra: {},
-    inputs: { mode: 'SPONT', rate: p.rr0, vt: ve0 / p.rr0 * 1000, peep: 0, fio2: 0.21, pInsp: 0, device: 'none', maneuver: 0, posFactor: 1, pneumo: false, warming: false, bleedMlMin: 0, fluidMlH: 0, lossMlH: 0, laryngospasm: 0, exposure: 0.5, ie: 2, extraB: 0, extraShunt: 0, vco2Mult: 1, refPeep: 5, recruitUntil: 0 },
+    inputs: { mode: 'SPONT', rate: p.rr0, vt: ve0 / p.rr0 * 1000, peep: 0, fio2: 0.21, pInsp: 0, device: 'none', maneuver: 0, posFactor: 1, pneumo: false, warming: false, bleedMlMin: 0, fluidMlH: 0, lossMlH: 0, laryngospasm: 0, vagalStim: 0, exposure: 0.5, ie: 2, extraB: 0, extraShunt: 0, vco2Mult: 1, refPeep: 5, recruitUntil: 0 },
     log: [],
+    // Müdahale bedeli / ventilatör etkileri durumları
+    K: p.flags.ckd ? 4.7 : 4.2, irr: 0, glucose: p.flags.diabetes ? 150 : 95, kBolus: [], gluBolus: [],
+    events: [], pending: [], arrest: null, arrestHistory: [], arrestRisk: 0, arrestCount: 0, postRosc: null,
+    tension: 0, vili: 0, absAtel: 0, baro: 0, fluidOverload: 0,
   };
   for (let i = 0; i < 4; i += 1) { const up = (p.vo2 / 1000) * (s.resp.fao2 / (s.resp.fao2 + 0.03)); s.resp.fao2 = clamp(0.21 - (1.5 * up) / va0, 0.06, 0.21); }
   s.base = { ...base };
@@ -72,6 +77,8 @@ export function giveFluid(s, mL, kind = 'crystalloid') {
   const retain = kind === 'colloid' ? 0.9 : kind === 'blood' ? 1 : 0.28;
   const tau = kind === 'crystalloid' ? 1500 : 6000;
   s.fluids.push({ mL, t0: s.t, retain, tau, applied: 0 });
+  // Hemodilüsyon: eritrosit dışı sıvılar Hb'yi seyreltir (bedel: taşıma kapasitesi düşer)
+  if (kind !== 'blood') s.p.hb = Math.max(3, s.p.hb * s.cv.bv / (s.cv.bv + mL * retain));
   if (kind === 'blood') s.p.hb = Math.min(16, s.p.hb + (mL / 300) * 0.9 * (70 / s.p.wt) * 0.9);
 }
 export function giveSpinal(s, doseMg) {
@@ -95,7 +102,10 @@ const volMac = (p, def) => {
 };
 
 function drugStep(s, h) {
+  // Arrestte KPR yoksa dolaşım olmadığından ilaçlar merkezi kompartmana ulaşmaz / dağılmaz.
+  const noFlow = s.arrest?.active && !(s.arrest.cprOn && s.t >= s.arrest.pauseUntil);
   Object.values(s.drugs).forEach((d) => {
+    if (noFlow) return;
     let input = d.inf;
     d.pending = d.pending.filter((b) => {
       const use = Math.min(h, b.left);
@@ -179,6 +189,13 @@ function collect(s) {
     raw.bronchoC += dd.irritant * (p.flags.smoker || p.flags.asthma ? 0.5 : 0.1) * hill(m, 0.5, 2) * (s.stimAirway ? 1 : 0);
     if (dd.key === 'des' && s.cv.desSym > 0) raw.symAct += s.cv.desSym;
   });
+  // Beta blokaj bedeli: reaktif havayolunda bronkospazm, anafilakside adrenalin yanıtı körelir
+  const bbk = clamp(raw.betaBlock, 0, 1);
+  if (bbk > 0.1) {
+    if (p.flags.asthma || p.flags.copd || s.bronchoSpasm > 0.2) raw.bronchoC += 0.7 * bbk;
+    raw.bronchoD *= 1 - 0.4 * bbk;
+    raw.antiMast *= 1 - 0.5 * bbk;
+  }
   raw.antagOp = antagOp; raw.antagBz = antagBz;
   return raw;
 }
@@ -199,11 +216,11 @@ function nmbBlock(s, o) {
 
 function mechanics(s, o, inp, driveVE, vdTot, block) {
   const p = s.p; const r = s.resp;
-  const B = Math.max(s.bronchoSpasm, inp.extraB || 0);
+  const B = Math.max(s.bronchoSpasm, clamp(inp.extraB || 0, 0, 3));
   const lar = inp.laryngospasm || 0;
   const rigid = o.rigid;
   const posF = inp.posFactor * (inp.pneumo ? 0.72 : 1) * (1 + 0.12 * block) * (1 - 0.65 * rigid) * (1 + 0.012 * Math.min(15, inp.peep));
-  const C = Math.max(4, p.c0 * posF * (s.react ? 1 - 0.15 * s.react.M : 1) * (s.mh ? 1 - 0.25 * s.mh.H : 1));
+  const C = Math.max(4, p.c0 * posF * (s.react ? 1 - 0.15 * s.react.M : 1) * (s.mh ? 1 - 0.25 * s.mh.H : 1) * (1 - 0.25 * (s.vili || 0)) * (1 - 0.12 * (s.fluidOverload || 0)));
   const R = p.r0 * (1 + 4.5 * B) * (1 + 3 * o.bronchoC) * (1 - 0.4 * clamp(o.bronchoD, 0, 1)) * (1 + 8 * lar);
   const tau = (R * C) / 1000;
   const supported = inp.device === 'ETT' || inp.device === 'LMA';
@@ -212,7 +229,7 @@ function mechanics(s, o, inp, driveVE, vdTot, block) {
   // üst hava yolu tıkanıklığı (cihazsız)
   let obstruct = 0;
   if (!supported) {
-    obstruct = clamp(((p.flags.osa ? 0.55 : 0.12) * hill(s.U_H + 0.5 * s.fx.vdOp * 2, 0.8, 2) + 0.55 * hill(block, 0.25, 2)) * (1 - 0.9 * inp.maneuver), 0, 0.95);
+    obstruct = clamp(((p.flags.osa ? 0.55 : 0.12) * hill(s.U_H + 0.5 * o.vdOp * 2, 0.8, 2) + 0.55 * hill(block, 0.25, 2)) * (1 - 0.9 * inp.maneuver), 0, 0.95);
   }
   obstruct = Math.max(obstruct, lar * 0.97);
   let rr; let vt; let ppeak; let pplat; let peepi; let effort = 0; let ti = 0.4;
@@ -250,7 +267,8 @@ function mechanics(s, o, inp, driveVE, vdTot, block) {
     if (supported && rr > 0) vt = Math.max(vt, C * ps * 0.5);
     vt *= 1 - obstruct;
     effort = clamp(1 - diaph, 0, 1);
-    peepi = clamp((vt / C) * (Math.exp(-(60 / Math.max(3, rr)) * 0.6 / tau) / 1), 0, 8) * (B > 0.2 ? 1 : 0);
+    const exSpont = Math.exp(-(60 / Math.max(3, rr)) * 0.6 / Math.max(0.05, tau));
+    peepi = clamp((vt / C) * (exSpont / Math.max(0.08, 1 - exSpont)), 0, 8) * (B > 0.2 ? 1 : 0);
     pplat = (supported ? inp.peep : 0) + (supported ? ps * 0.5 : 0) + vt / C;
     ppeak = pplat + (R * (vt / 1000)) / 1.2;
     r.pmean = supported ? inp.peep + ps * 0.25 : 0;
@@ -289,6 +307,7 @@ export function step(s, dtSec) {
 function sub(s, h) {
   const p = s.p; const inp = s.inputs; const cv = s.cv; const r = s.resp;
   s.t += h;
+  pendingStep(s, { triggerReaction, triggerMH });
   drugStep(s, h);
   volatileStep(s, h);
   const o = collect(s);
@@ -296,13 +315,13 @@ function sub(s, h) {
   // hızlı yük ölçüleri
   const reactM = s.react ? s.react.M : 0;
   // ---- uyaran ve anestezi derinliği
+  s.U_H = Math.max(0, o.hyp); s.U_A = Math.max(0, o.anal);
   const stimType = s.t < s.stim.until ? s.stim.type : 'none';
   const A = s.U_H * 0.55 + s.U_A * 0.9;
   const cS = HYPNOTIC_STIM[stimType] || 0.8;
   const stimIntensity = STIM_LEVEL[stimType] ?? 0.2;
   const resp = stimType === 'none' ? 0 : stimIntensity * (1 - (A ** 3) / ((A ** 3) + (cS ** 3)));
   s.stimResp = resp;
-  s.U_H = Math.max(0, o.hyp); s.U_A = Math.max(0, o.anal);
   const uh = s.U_H * (1 + 0.15 * Math.min(s.U_A, 3));
   const bis = 97 - 97 * (uh ** 2.3) / (1 + uh ** 2.3);
   s.bis = clamp(bis + (s.nmbBlock > 0.9 ? 0 : 3 * hill(0.4 - uh, 0.2, 2)), 0, 98);
@@ -319,19 +338,18 @@ function sub(s, h) {
   if (s.react) {
     const rc = s.react; const ageT = s.t - rc.t0;
     let target = ageT < 1800 ? rc.sev : 0;
-    target *= 1 - 0.85 * o.antiMast;
+    if (rc.kind !== 'hyperK') target *= 1 - 0.85 * o.antiMast; // mast hücre stabilizasyonu hiperkalemiyi düzeltmez
     if (rc.h1 && ageT > 240) target *= 0.85;
-    const tau = target > rc.M ? 40 : 420;
+    const tau = target > rc.M ? 40 : (o.antiMast > 0.3 ? 90 : 420);
     rc.M += (target - rc.M) * (1 - Math.exp(-h / tau));
     if (rc.kind === 'anaphylaxis' || rc.kind === 'histamine') {
       const leak = (rc.kind === 'anaphylaxis' ? 0.045 : 0.006) * rc.M * p.bv0 * (h / 60);
       if (cv.bv > 0.6 * p.bv0) cv.bv -= leak;
     }
-    if (rc.kind === 'anaphylaxis' || rc.kind === 'bronchospasm') s.bronchoSpasm = clamp(0.9 * rc.M * (rc.kind === 'bronchospasm' ? 1 : 0.9) * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
+    if (rc.kind === 'anaphylaxis') s.bronchoSpasm = clamp(0.81 * rc.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
+    else if (rc.kind === 'bronchospasm') s.bronchoSpasm = clamp(rc.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
     if (rc.kind === 'hyperK') { rc.K = rc.M * (1 - 0.9 * o.antiK); }
   } else s.bronchoSpasm = clamp(s.bronchoSpasm - 0.01 * h, 0, 1);
-  if (s.react && s.react.kind !== 'bronchospasm' && s.react.kind !== 'anaphylaxis') { /* ek bronkospazm yok */ }
-  if (s.react && s.react.kind === 'bronchospasm') s.bronchoSpasm = clamp(s.react.M * (1 - 0.8 * clamp(o.bronchoD, 0, 1)), 0, 0.95);
   if (s.mh) {
     const m = s.mh; const targ = m.sev * (1 - o.antiMH);
     m.H += (targ - m.H) * (1 - Math.exp(-h / (targ > m.H ? 360 : 240)));
@@ -361,16 +379,31 @@ function sub(s, h) {
   const tempMeta = 1 + 0.07 * (s.temp - 36.6);
   const mhH = s.mh ? s.mh.H : 0;
   const shiver = inp.exposure > 0.7 && s.temp < 35.5 && uh < 0.3 ? 1.6 : 1;
-  const vco2 = r.v0 * depthMeta * tempMeta * (1 + 2.4 * mhH) * (inp.pneumo && s.t > 0 ? 1.3 : 1) * shiver * (s.react ? 1 + 0.2 * s.react.M : 1) * (p.flags.sepsis ? 1.1 : 1) * (inp.vco2Mult || 1);
-  const vo2 = p.vo2 * depthMeta * tempMeta * (1 + 1.8 * mhH) * shiver * (0.5 + 0.5 * clamp((r.sa - 0.35) / 0.45, 0, 1));
+  const vco2 = r.v0 * depthMeta * tempMeta * (1 + 2.4 * mhH) * (inp.pneumo && s.t > 0 ? 1.3 : 1) * shiver * (s.react ? 1 + 0.2 * s.react.M : 1) * (p.flags.sepsis ? 1.1 : 1) * (inp.vco2Mult || 1) * (s.arrest?.active ? clamp((cv.co / p.co0) ** 0.9, 0.08, 1) : 1);
+  const vo2 = p.vo2 * depthMeta * tempMeta * (1 + 1.8 * mhH) * shiver * (0.5 + 0.5 * clamp((r.sa - 0.35) / 0.45, 0, 1)) * (s.arrest?.active ? clamp(1.6 * (cv.co / p.co0), 0.08, 1) : 1);
 
   // ---- akciğer açma manevrası: atelektazi geçici olarak düzelir; düşük PEEP'te yeniden kapanır
   if (s.t < (inp.recruitUntil || 0)) s.recruit = Math.min(1, s.recruit + h / 25);
   else s.recruit *= Math.exp(-h / (inp.peep >= 8 ? 3600 : inp.peep >= 5 ? 1500 : 420));
   // ---- ventilasyon
+  // Tansiyon pnömotoraks: pozitif basınçlı ventilasyonla mediasten/venöz dönüş baskısı birikir, dekompresyonla hızla çözülür
+  const tTarget = inp.pneumo ? 1 : 0;
+  s.tension += (tTarget - s.tension) * (1 - Math.exp(-h / (inp.pneumo ? (r.pmean > 3 ? 70 : 220) : 25)));
+  s.fluidOverload = clamp((cv.bv / p.bv0 - 1.12) / 0.2, 0, 1);
   const driveVE = respiratoryDrive(s);
   const m = mechanics(s, o, inp, driveVE, s.vdTot, block);
   s.mech = m;
+  // Ventilatör bedeli: barotravma, ventilatörle ilişkili akciğer hasarı (VILI), absorpsiyon atelektazisi
+  const barotrauma = Math.max(0, (m.pplat - 40) / 8) + Math.max(0, (m.ppeak - 70) / 20);
+  if (barotrauma > 0 && !inp.pneumo) {
+    s.baro += (barotrauma * h) / 150;
+    if (s.baro >= 1) { inp.pneumo = true; s.baro = 0; pushEvent(s, 'barotrauma', 'Yüksek havayolu basıncı barotravmaya yol açtı: pnömotoraks gelişti (basınçlı ventilasyonla tansiyon pnömotoraksa ilerler).', 'critical'); }
+  } else s.baro = Math.max(0, s.baro - h / 600);
+  const drivingP = m.pplat - (inp.peep + m.peepi);
+  const viliExc = Math.max(0, (m.pplat - 30) / 10) + Math.max(0, (drivingP - 15) / 10) + Math.max(0, (m.vt / p.ibw - 9) / 6);
+  s.vili = clamp(s.vili + (viliExc > 0 ? (viliExc * h) / 900 : -h / 3600), 0, 1);
+  const absTarget = inp.fio2 > 0.8 && inp.peep < 6 ? 1 : 0;
+  s.absAtel = clamp(s.absAtel + (absTarget - s.absAtel) * (1 - Math.exp(-h / (absTarget ? 1200 : 240))), 0, 1);
   // alveoler dead space (düşük debi / PEEP / KOAH)
   const coRel = clamp(cv.co / p.co0, 0.05, 1.5);
   const fads = clamp(0.05 + 0.42 * Math.max(0, 1 - coRel) ** 1.2 + (p.flags.copd ? 0.08 : 0) + (p.flags.asthma ? 0.03 : 0) + 0.012 * Math.max(0, inp.peep - 8) + 0.2 * s.bronchoSpasm, 0.03, 0.85);
@@ -390,7 +423,8 @@ function sub(s, h) {
   const pao2Alv = r.fao2 * (PB - 47) - Math.max(0, r.P1 - 40) * 0.25;
   const atel = (p.child ? 0.05 : 0.04) * clamp(uh / 0.8, 0, 1) * (p.bmi > 32 ? 1.8 : 1) * (1 - 0.65 * s.recruit);
   const extraSh = (inp.extraShunt || 0) * clamp(1 - 0.02 * (inp.peep - (inp.refPeep ?? inp.peep)), 0.75, 1.15);
-  const shunt = clamp(extraSh + (p.shunt0 + atel) * (1 - 0.045 * Math.min(12, inp.peep)) + (inp.fio2 > 0.8 ? 0.015 : 0) + 0.1 * s.bronchoSpasm + (s.react ? 0.08 * s.react.M : 0) + (s.react?.kind === 'aspiration' ? 0.25 * s.react.M : 0), 0.02, 0.7);
+  const shunt = clamp(extraSh + (p.shunt0 + atel) * (1 - 0.045 * Math.min(12, inp.peep)) + (inp.fio2 > 0.8 ? 0.015 : 0) + 0.1 * s.bronchoSpasm + (s.react ? 0.08 * s.react.M : 0) + (s.react?.kind === 'aspiration' ? 0.25 * s.react.M : 0)
+    + 0.07 * s.absAtel * (1 - 0.65 * s.recruit) + 0.1 * s.vili + 0.14 * s.fluidOverload * (p.flags.chf ? 1.6 : 1), 0.02, 0.7);
   const pa = Math.max(5, pao2Alv - p.vqGrad);
   const cc = o2content(pa, p.hb);
   const avD = (vo2 / (Math.max(0.3, cv.co) * 10));
@@ -402,6 +436,9 @@ function sub(s, h) {
   // ---- EtCO2 ve monitör değerleri
   r.fads = fads;
   r.etco2 = m.rr > 0 && m.vt > vdTotMl * 0.6 ? r.P1 * (1 - fads) : r.etco2 * Math.exp(-h / 16);
+  // Arrestte EtCO₂ akciğere CO₂ taşıyan akışa bağlıdır: akış yokken ~0, iyi KPR'de ~10–20, ROSC'ta geçici sıçrama
+  if (s.arrest?.active) r.etco2 *= clamp(cv.co / (0.3 * p.co0), 0.03, 1) ** 0.9;
+  else if (s.postRosc) r.etco2 *= 1 + 0.6 * Math.exp(-(s.t - s.postRosc.t0) / 90);
   r.rr = m.rr; r.vt = m.vt; r.ve = (m.rr * m.vt) / 1000; r.va = vaL; r.ppeak = m.ppeak; r.pplat = m.pplat; r.peepi = m.peepi;
   s.vdTot2 = vdTotMl;
 
@@ -417,6 +454,16 @@ function sub(s, h) {
   r.pH = pH;
   s.pH = pH;
   const acid = clamp((7.2 - pH) / 0.25, 0, 1);
+  // ---- potasyum, glukoz ve aritmojenite (müdahale bedeli)
+  const hk = s.react?.kind === 'hyperK' ? 4.2 * (s.react.K ?? 0) : 0;
+  const kIns = s.kBolus.reduce((acc, b) => acc + b.d * (1 - Math.exp(-(s.t - b.t0) / (b.rise || 300))) * Math.exp(-(s.t - b.t0) / b.tau), 0);
+  const kTarget = clamp((p.flags.ckd ? 4.7 : 4.2) + hk + clamp(0.33 * (7.4 - pH) / 0.1, -1.5, 3) + o.kShift + kIns, 2, 9.5);
+  s.K += (kTarget - s.K) * (1 - Math.exp(-h / 90));
+  const gBase = p.flags.diabetes ? 150 : 95;
+  s.glucose = clamp(gBase + s.gluBolus.reduce((acc, b) => acc + b.d * (1 - Math.exp(-(s.t - b.t0) / (b.rise || 60))) * Math.exp(-(s.t - b.t0) / b.tau), 0), 15, 600);
+  if (s.glucose < 55 && !s.hypoGluFlag) { s.hypoGluFlag = true; cv.symPulse += 0.4; pushEvent(s, 'glucose', `Hipoglisemi (${Math.round(s.glucose)} mg/dL): insülin sonrası dekstroz/glukoz izlemi gerekir.`, 'warning'); }
+  if (s.glucose > 70) s.hypoGluFlag = false;
+  s.irr += (irritabilityTarget(s) - s.irr) * (1 - Math.exp(-h / 20));
 
   // ---- dolaşım
   cv.vagalHyp = hypoxicDep * (p.child ? 1 : 0.55);
@@ -449,14 +496,14 @@ function sub(s, h) {
   const pmeanPen = 0.012 * Math.max(0, r.pmean - 4) * (1 + 2.5 * Math.max(0, 1 - cv.bv / p.bv0));
   const vu = 0.7 * p.bv0 * (1 + 0.4 * venDil - 0.32 * (S - 1) * (1 - 0.6 * spinalF) - 0.1 * clamp(o.alpha, 0, 1));
   let P = (cv.bv - vu) / (0.3 * p.bv0);
-  P = Math.max(0.02, P - pmeanPen - 0.35 * r.peepi * 0.04);
+  P = Math.max(0.02, (P - pmeanPen - 0.35 * r.peepi * 0.04 - 0.025 * Math.max(0, r.peepi - 8) * (1 + 2 * Math.max(0, 1 - cv.bv / p.bv0))) * (1 - 0.5 * s.tension));
   const starl = (1.45 * P) / (P + 0.45);
   const betaStim = o.betaChr;
-  const contr = clamp((1 + 0.4 * (S - 1) * (1 - 0.7 * bb)) * (1 - clamp(o.cDep, 0, 0.95)) * (1 + o.cEnh * p.catecholReserve ** 0.4) * (1 - 0.25 * bb) * (1 - 0.55 * hypoxicDep) * (1 - 0.5 * acid) * (1 - 0.35 * (s.react ? s.react.M * 0.5 : 0)) * (1 - 0.8 * (s.react?.K || 0)), 0.1, 2.2);
+  const contr = clamp((1 + 0.4 * (S - 1) * (1 - 0.7 * bb)) * (1 - clamp(o.cDep, 0, 0.95)) * (1 + o.cEnh * p.catecholReserve ** 0.4) * (1 - 0.25 * bb) * (1 - 0.55 * hypoxicDep) * (1 - 0.5 * acid) * (1 - 0.35 * (s.react ? s.react.M * 0.5 : 0)) * (1 - 0.8 * (s.react?.K || 0)) * (1 - 0.4 * (s.postRosc ? s.postRosc.stun * Math.exp(-(s.t - s.postRosc.t0) / 900) : 0)), 0.1, 2.2);
   const alphaTot = clamp(o.alpha, 0, 1.2);
   const svrNew = p.svr0 * (1 + 0.5 * (S - 1)) * (1 + alphaTot) * (1 - arDil) * (1 - 0.2 * acid);
   // HR
-  const vag = clamp(o.vagalUp + cv.vagalHyp + (0.9 * s.react?.K || 0) - o.vagalDown, -0.9, 1.5);
+  const vag = clamp(o.vagalUp + cv.vagalHyp + (inp.vagalStim || 0) + (0.9 * s.react?.K || 0) - o.vagalDown, -0.9, 1.5);
   const ageVag = clamp(1 - 0.012 * (p.age - 30), 0.45, 1.6);
   let hrT = p.hr0 * (1 + 0.6 * (S - 1) * (1 - 0.7 * bb)) * (1 + 0.35 * betaStim * (1 - 0.9 * bb)) * (1 - 0.3 * bb);
   hrT *= vag > 0 ? 1 - 0.5 * clamp(vag, 0, 1.2) : 1 + 0.55 * Math.min(0.9, -vag) * ageVag;
@@ -486,7 +533,8 @@ function sub(s, h) {
   s.temp = clamp(s.temp - (heatLoss / 3600) * h + (inp.warming && s.temp < 36.2 ? 0.4 / 3600 * h : 0), 30, 43);
   // olaylar
   cv.collapse = cv.map < 30 || hrF < 20;
-  cv.arrest = cv.map < 22 && s.t > 5;
+  arrestStep(s, h);
+  cv.arrest = !!s.arrest?.active;
 }
 
 function snapshot(s) {
@@ -505,6 +553,8 @@ function snapshot(s) {
     reaction: s.react ? { kind: s.react.kind, M: s.react.M } : null, mh: s.mh ? s.mh.H : 0, spinal: s.spinal ? s.spinal.F : 0,
     stimResp: s.stimResp || 0, bd: cv.bd, volatileMac: Object.fromEntries(Object.values(s.vol).map((v) => [v.key, { fa: v.FA, ce: v.ce, mac: v.mac }])),
     ce: Object.fromEntries(Object.values(s.drugs).map((d) => [d.key, d.ce])),
+    K: s.K, glucose: s.glucose, irr: s.irr, arrestRisk: s.arrestRisk, tension: s.tension, vili: s.vili, absAtel: s.absAtel, fluidOverload: s.fluidOverload,
+    arrestState: arrestSnapshot(s),
   };
 }
 export { snapshot };
