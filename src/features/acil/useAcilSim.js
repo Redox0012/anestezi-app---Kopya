@@ -226,7 +226,7 @@ export function useAcilSim({ isActive, audioMuted }) {
     }
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ensureAcil yalnızca ref'lerle çalışır
-  }, [scenarioStarted, scenarioFinished, simulationPaused, simulationSpeed, currentScenario, isActive]);
+  }, [scenarioStarted, scenarioFinished, simulationPaused, simulationSpeed, currentScenario, isActive, appliedInterventions]);
 
   const resetHandoff = () => {
     setHandoffOpen(false);
