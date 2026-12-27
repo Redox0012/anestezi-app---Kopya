@@ -335,8 +335,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .end-case-btn { border: 1px solid rgba(251, 191, 36, 0.55); background: rgba(245, 158, 11, 0.14); color: #fde68a; border-radius: 0.65rem; padding: 0.25rem 0.7rem; font-size: 11px; font-weight: 800; transition: background 160ms, transform 160ms; }
 .end-case-btn:hover { background: rgba(245, 158, 11, 0.3); transform: translateY(-1px); }
 
-.drug-pick-chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; border-radius: 0.6rem; border: 1px solid rgba(232, 121, 249, 0.4); background: rgba(192, 38, 211, 0.12); padding: 0.3rem 0.6rem; font-size: 11px; font-weight: 800; color: #f5d0fe; transition: transform 140ms, background 140ms; }
-.drug-pick-chip:hover { background: rgba(192, 38, 211, 0.3); transform: translateY(-2px); }
+.drug-pick-chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; border-radius: 0.6rem; border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(245, 208, 254, 0.72); padding: 0.3rem 0.6rem; font-size: 11px; font-weight: 800; color: #172033; transition: transform 140ms, background 140ms; }
+.drug-pick-chip span:last-child { color: #475569; }
+.drug-pick-chip:hover { background: rgba(232, 190, 246, 0.9); color: #111827; transform: translateY(-2px); }
 
 /* ---- cyan süsler ve arka plan görselleri ---- */
 .bg-decor { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }

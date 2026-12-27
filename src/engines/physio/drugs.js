@@ -14,6 +14,8 @@ export const newFx = () => ({
   hyp: 0, anal: 0, vdOp: 0, vdHyp: 0, arDil: 0, venDil: 0, cDep: 0, cEnh: 0, alpha: 0, betaChr: 0, betaBlock: 0,
   vagalUp: 0, vagalDown: 0, symDep: 0, symAct: 0, bronchoD: 0, bronchoC: 0, hist: 0, rigid: 0, cnsTox: 0,
   nmbEq: 0, suxEq: 0, antagOp: 0, antagBz: 0, neo: 0, condBlock: 0, hrMul: 1, antiMast: 0, antiMH: 0, antiK: 0,
+  // Müdahale bedeli: aritmojenite (0..), potasyum kayması (mmol/L, hedef), antiaritmik koruma
+  irrit: 0, kShift: 0, antiArr: 0,
 });
 const add = (o, k, x) => { o[k] += x; };
 const dil = (o, k, x) => { o[k] = 1 - (1 - o[k]) * (1 - clamp(x, 0, 0.95)); };
@@ -175,9 +177,11 @@ export const DRUGS = {
   succinylcholine: {
     cls: 'sux', conc: 'mcg', injectSec: 6,
     pk: (p) => ({ v1: kg(0.05, p.wt), k10: 0.5 * (p.cholinesterase ?? 1) + 0.003, k12: 0.25, k21: 0.16, k13: 0, k31: 0, ke0: 1.6 }),
-    fx(ce, cp, o) {
+    fx(ce, cp, o, p) {
       add(o, 'suxEq', ce / 1.1);
       add(o, 'vagalUp', 0.35 * hill(cp, 12, 2));
+      // Fasikülasyon/reseptör yukarı regülasyonu: sağlıklıda ~0.5–1 mmol/L, riskli hastada çok daha fazla K⁺ salınımı
+      add(o, 'kShift', (p?.raw?.tags?.hyperKRisk ? 3.2 : 0.9) * hill(cp, 8, 2));
     },
   },
   sevoflurane: { cls: 'vol', vol: { key: 'sevo', mac40: 2.0, lambda: 0.65, tissue: [1.8, 3.1, 48], dep: 1.0, irritant: 0.1 } },
@@ -195,7 +199,7 @@ export const DRUGS = {
     fx(ce, cp, o) {
       const e = hill(ce, 0.06, 1.2);
       add(o, 'neo', e);
-      add(o, 'vagalUp', 0.65 * e);
+      add(o, 'vagalUp', 0.65 * e + 0.35 * hill(ce, 0.25, 2)); // yüksek dozda belirgin bradikardi/asistoli riski
       add(o, 'bronchoC', 0.3 * e);
     },
   },
@@ -220,6 +224,7 @@ export const DRUGS = {
     fx(ce, cp, o) {
       add(o, 'symAct', 0.55 * hill(ce, 90, 1.3)); add(o, 'alpha', 0.2 * hill(ce, 150, 1.3));
       add(o, 'betaChr', 0.22 * hill(ce, 90, 1.3)); add(o, 'cEnh', 0.2 * hill(ce, 90, 1.3));
+      add(o, 'irrit', 0.3 * hill(ce, 320, 1.5));
     },
   },
   epinephrine: {
@@ -230,12 +235,14 @@ export const DRUGS = {
       add(o, 'alpha', 0.9 * hill(ce, 5, 1.5)); add(o, 'bronchoD', 0.8 * hill(ce, 0.5, 1.2));
       dil(o, 'arDil', 0.25 * hill(ce, 0.5, 1.2) * (1 - hill(ce, 3, 2))); // düşük dozda β2 vazodilatasyon
       add(o, 'antiMast', 0.8 * hill(ce, 0.8, 1.2));
+      add(o, 'irrit', 1.4 * hill(ce, 18, 1.6)); // yüksek konsantrasyonda VT/VF eşiğini düşürür
+      add(o, 'kShift', -0.9 * hill(ce, 2, 1.2)); // β2 aracılı hücre içi K⁺ geçişi
     },
   },
   norepinephrine: {
     cls: 'vaso', conc: 'ng', injectSec: 8,
     pk: (p) => fromCl({ v1: kg(0.15, p.wt), v2: kg(0.5, p.wt), cl1: allo(2.5, p.wt), cl2: allo(1.5, p.wt), ke0: 2 }),
-    fx(ce, cp, o) { add(o, 'alpha', 1.1 * hill(ce, 3.5, 1.3)); add(o, 'betaChr', 0.35 * hill(ce, 2, 1.2)); add(o, 'cEnh', 0.3 * hill(ce, 2, 1.2)); },
+    fx(ce, cp, o) { add(o, 'alpha', 1.1 * hill(ce, 3.5, 1.3)); add(o, 'betaChr', 0.35 * hill(ce, 2, 1.2)); add(o, 'cEnh', 0.3 * hill(ce, 2, 1.2)); add(o, 'irrit', 0.4 * hill(ce, 15, 1.5)); },
   },
   vasopressin: {
     cls: 'vaso', conc: 'ng', injectSec: 20,
@@ -285,7 +292,7 @@ export const DRUGS = {
   salbutamol: {
     cls: 'bronchodil', conc: 'ng', injectSec: 300,
     pk: (p) => fromCl({ v1: kg(0.4, p.wt), v2: kg(1.2, p.wt), cl1: allo(0.5, p.wt), cl2: allo(0.6, p.wt), ke0: 0.15 }),
-    fx(ce, cp, o) { add(o, 'bronchoD', 0.85 * hill(ce, 1.2, 1.3)); add(o, 'betaChr', 0.2 * hill(ce, 3, 1.3)); dil(o, 'arDil', 0.05 * hill(ce, 3, 1.3)); },
+    fx(ce, cp, o) { add(o, 'bronchoD', 0.85 * hill(ce, 1.2, 1.3)); add(o, 'betaChr', 0.2 * hill(ce, 3, 1.3)); dil(o, 'arDil', 0.05 * hill(ce, 3, 1.3)); add(o, 'kShift', -0.8 * hill(ce, 3, 1.2)); add(o, 'irrit', 0.25 * hill(ce, 7, 1.5)); },
   },
   dantrolene: {
     cls: 'mh', conc: 'mcg', injectSec: 600,
@@ -295,7 +302,17 @@ export const DRUGS = {
   calcium: {
     cls: 'ca', conc: 'ng', injectSec: 120,
     pk: (p) => fromCl({ v1: kg(0.2, p.wt), v2: kg(0.5, p.wt), cl1: allo(0.8, p.wt), cl2: allo(0.6, p.wt), ke0: 0.5 }),
-    fx(ce, cp, o) { add(o, 'antiK', 0.9 * hill(ce, 30, 1.2)); add(o, 'cEnh', 0.25 * hill(ce, 40, 1.2)); add(o, 'alpha', 0.12 * hill(ce, 60, 1.2)); },
+    fx(ce, cp, o) { add(o, 'antiK', 0.9 * hill(ce, 30, 1.2)); add(o, 'cEnh', 0.25 * hill(ce, 40, 1.2)); add(o, 'alpha', 0.12 * hill(ce, 60, 1.2)); add(o, 'vagalUp', 0.2 * hill(cp, 400, 2)); },
+  },
+  amiodarone: {
+    cls: 'antiarr', conc: 'mcg', injectSec: 120,
+    pk: (p) => fromCl({ v1: kg(0.45, p.wt), v2: kg(6, p.wt), cl1: allo(0.25, p.wt), cl2: allo(1.6, p.wt), ke0: 0.12 }),
+    fx(ce, cp, o) {
+      add(o, 'antiArr', 0.85 * hill(ce, 0.9, 1.5));
+      add(o, 'cDep', 0.14 * hill(cp, 7, 1.5)); // hızlı yüklemede negatif inotropi
+      dil(o, 'arDil', 0.22 * hill(cp, 7, 1.5)); // polisorbat/vazodilatasyon hipotansiyonu
+      add(o, 'condBlock', 0.15 * hill(ce, 1.5, 1.5));
+    },
   },
   bupivacaine_sys: {
     cls: 'la', conc: 'mcg', injectSec: 120,
@@ -303,6 +320,7 @@ export const DRUGS = {
     fx(ce, cp, o) {
       add(o, 'cnsTox', hill(ce, 3.0, 4));
       add(o, 'cDep', 0.85 * hill(ce, 6, 3)); add(o, 'condBlock', hill(ce, 5, 3)); dil(o, 'arDil', 0.3 * hill(ce, 6, 2));
+      add(o, 'irrit', 1.15 * hill(ce, 6.5, 3)); // re-entran VT/VF (kardiyotoksisite)
     },
   },
   lidocaine_sys: {
@@ -310,6 +328,7 @@ export const DRUGS = {
     pk: (p) => fromCl({ v1: kg(0.1, p.wt), v2: kg(1.0, p.wt), cl1: allo(0.9, p.wt), cl2: allo(0.9, p.wt), ke0: 0.5 }),
     fx(ce, cp, o) {
       add(o, 'cnsTox', hill(ce, 7.0, 4)); add(o, 'cDep', 0.7 * hill(ce, 14, 3)); add(o, 'condBlock', hill(ce, 12, 3));
+      add(o, 'antiArr', 0.45 * hill(ce, 2.0, 2) * (1 - hill(ce, 12, 3))); add(o, 'irrit', 0.9 * hill(ce, 16, 3));
       add(o, 'hyp', 0.05 * ce / 3); add(o, 'anal', 0.2 * hill(ce, 3, 1));
     },
   },
@@ -329,7 +348,7 @@ const NAMES = [
   [/vazopressin|vasopressin/i, 'vasopressin'], [/dobutamin|dobutamine/i, 'dobutamine'],
   [/esmolol/i, 'esmolol'], [/labetalol/i, 'labetalol'], [/metoprolol/i, 'metoprolol'],
   [/nitrogliserin|nitroglycerin/i, 'nitroglycerin'], [/nitroprussid|nitroprusside/i, 'nitroprusside'],
-  [/bupivakain|bupivacaine/i, 'bupivacaine_sys'], [/lidokain|lidocaine/i, 'lidocaine_sys'], [/dantrolen/i, 'dantrolene'], [/kalsiyum|calcium/i, 'calcium'], [/nalokson|naloxone/i, 'naloxone'], [/flumazenil/i, 'flumazenil'], [/salbutamol|albuterol/i, 'salbutamol'],
+  [/amiodaron|amiodarone/i, 'amiodarone'], [/bupivakain|bupivacaine/i, 'bupivacaine_sys'], [/lidokain|lidocaine/i, 'lidocaine_sys'], [/dantrolen/i, 'dantrolene'], [/kalsiyum|calcium/i, 'calcium'], [/nalokson|naloxone/i, 'naloxone'], [/flumazenil/i, 'flumazenil'], [/salbutamol|albuterol/i, 'salbutamol'],
 ];
 export function resolveDrug(name = '') {
   const hit = NAMES.find(([re]) => re.test(String(name)));

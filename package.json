@@ -1,7 +1,7 @@
 {
   "name": "anestezi-konsolu",
   "private": true,
-  "version": "2.11.0",
+  "version": "2.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite --configLoader native",

@@ -1,5 +1,10 @@
+import ArrestDebrief from './ArrestDebrief.jsx';
 import { AlertCircle, Award, CheckCircle2, FileCheck, XCircle, Zap } from 'lucide-react';
 import HandoffPanel from './HandoffPanel.jsx';
+
+const getRationale = (scenario, item) => item.rationale
+  || scenario.idealSteps.find((step) => step.actionId && step.actionId === item.id)?.rationale
+  || 'Bu adım vakanın temel tedavi ve stabilizasyon hedefini destekler.';
 
 export default function AcilDebrief({
   scenario,
@@ -13,7 +18,8 @@ export default function AcilDebrief({
   missingRequiredActions,
   medicationScore,
   speedScore,
-  elapsedTime,
+  scoreReport,
+  firstActionSec,
   formatTime,
   riskPenaltyTotal,
   incorrectActionCount,
@@ -49,48 +55,97 @@ export default function AcilDebrief({
         </button>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3">
-        <div className="rounded-xl border border-cyan-400/40 bg-gradient-to-br from-cyan-950/80 to-slate-950 p-3 shadow-lg shadow-cyan-950/25">
-          <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">Vaka puanı</span>
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="rounded-xl border border-cyan-400/50 bg-gradient-to-br from-cyan-950/90 to-slate-950 p-3 shadow-lg shadow-cyan-950/30 col-span-2 md:col-span-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">Toplam Puan</span>
+            {scoreReport?.grade && (
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-black border ${
+                scoreReport.grade.tone === 'emerald' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                  : scoreReport.grade.tone === 'teal' ? 'bg-teal-500/20 text-teal-300 border-teal-400/40'
+                    : scoreReport.grade.tone === 'cyan' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'
+                      : scoreReport.grade.tone === 'amber' ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                        : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+              }`}>
+                {scoreReport.grade.letter}
+              </span>
+            )}
+          </div>
           <div className="mt-1 text-3xl font-black text-cyan-100">{finalScore}<span className="text-sm text-cyan-400">/100</span></div>
-          <span className="text-[10px] text-slate-400">eğitim simülasyonu puanı</span>
+          <span className="text-[10px] text-slate-300 font-semibold">{scoreReport?.grade?.label || 'eğitim simülasyonu puanı'}</span>
         </div>
         <div className="rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/70 to-slate-950 p-3">
-          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Klinik adımlar · 60 puan</span>
+          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-300">Klinik adımlar · 45</span>
           <div className="mt-1 flex items-end gap-2">
-            <strong className="text-2xl font-black text-emerald-200">{Math.round(completionPercentage * 0.6)}</strong>
-            <span className="pb-1 text-[10px] text-slate-400">{completedMandatoryActions.length}/{mandatoryActions.length} zorunlu</span>
+            <strong className="text-2xl font-black text-emerald-200">{scoreReport?.actionScore ?? Math.round(completionPercentage * 0.45)}</strong>
+            <span className="pb-1 text-[10px] text-slate-400">{completedMandatoryActions.length}/{mandatoryActions.length}</span>
           </div>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800">
             <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all" style={{ width: `${completionPercentage}%` }} />
           </div>
         </div>
         <div className="rounded-xl border border-teal-500/30 bg-gradient-to-br from-teal-950/50 to-slate-950 p-3">
-          <span className="text-[10px] font-black uppercase tracking-wider text-teal-300">İlaç / doz kaydı · 10 puan</span>
-          <div className="mt-1 text-2xl font-black text-teal-200">{medicationScore}<span className="text-xs text-teal-400">/10</span></div>
-          <span className="text-[10px] text-slate-400">Senaryo referans bandı ve birim</span>
+          <span className="text-[10px] font-black uppercase tracking-wider text-teal-300">İlaç &amp; doz · 20</span>
+          <div className="mt-1 text-2xl font-black text-teal-200">{medicationScore}<span className="text-xs text-teal-400">/20</span></div>
+          <span className="text-[10px] text-slate-400">
+            {scoreReport?.wrongDrugCount ? `${scoreReport.wrongDrugCount} yanlış ilaç` : 'doz/birim hassasiyeti'}
+          </span>
+        </div>
+        <div className="rounded-xl border border-sky-500/30 bg-gradient-to-br from-sky-950/50 to-slate-950 p-3">
+          <span className="text-[10px] font-black uppercase tracking-wider text-sky-300">Stabilizasyon · 20</span>
+          <div className="mt-1 text-2xl font-black text-sky-200">{scoreReport?.stabilization?.score ?? 0}<span className="text-xs text-sky-400">/20</span></div>
+          <span className="text-[10px] text-slate-400">gerçek monitör sonucu</span>
         </div>
         <div className="rounded-xl border border-violet-500/30 bg-gradient-to-br from-violet-950/50 to-slate-950 p-3">
-          <span className="text-[10px] font-black uppercase tracking-wider text-violet-300">Hız · 30 puan</span>
-          <div className="mt-1 text-2xl font-black text-violet-200">{speedScore}<span className="text-xs text-violet-400">/30</span></div>
-          <span className="text-[10px] text-slate-400">süre: {formatTime(elapsedTime)}</span>
+          <span className="text-[10px] font-black uppercase tracking-wider text-violet-300">Hız &amp; tepki · 15</span>
+          <div className="mt-1 text-2xl font-black text-violet-200">{speedScore}<span className="text-xs text-violet-400">/15</span></div>
+          <span className="text-[10px] text-slate-400">
+            ilk: {firstActionSec !== null && firstActionSec !== undefined ? `${firstActionSec}s` : '—'} · adımlar bitti: {scoreReport?.completionTimeSec != null ? formatTime(scoreReport.completionTimeSec) : 'tamamlanmadı'} (bütçe {formatTime(scoreReport?.timeBudgetSec ?? 210)})
+          </span>
         </div>
         <div className="rounded-xl border border-rose-500/30 bg-gradient-to-br from-rose-950/50 to-slate-950 p-3">
           <span className="text-[10px] font-black uppercase tracking-wider text-rose-300">Risk kesintisi</span>
           <div className="mt-1 text-2xl font-black text-rose-200">-{riskPenaltyTotal}</div>
-          <span className="text-[10px] text-slate-400">yanlış ilaç / riskli giriş</span>
-        </div>
-        <div className="rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-950/50 to-slate-950 p-3">
-          <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">Eksik zorunlu adım</span>
-          <div className="mt-1 text-2xl font-black text-amber-200">{missingRequiredActions.length}</div>
-          <span className="text-[10px] text-slate-400">isteğe bağlı ekip çağrısı hariç</span>
-        </div>
-        <div className="rounded-xl border border-rose-500/30 bg-gradient-to-br from-rose-950/50 to-slate-950 p-3">
-          <span className="text-[10px] font-black uppercase tracking-wider text-rose-300">Eşleşmeyen giriş</span>
-          <div className="mt-1 text-2xl font-black text-rose-200">{incorrectActionCount}</div>
-          <span className="text-[10px] text-slate-400">simülasyon hedefiyle eşleşmedi</span>
+          <span className="text-[10px] text-slate-400">{missingRequiredActions.length} eksik · {incorrectActionCount} eşleşmeyen</span>
         </div>
       </div>
+
+      <ArrestDebrief arrest={scoreReport?.arrest} />
+
+      {scoreReport?.stabilization?.items?.length > 0 && (
+        <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-sky-300">Vaka Sonu Fizyolojik Stabilizasyon Detayı</span>
+            <span className="text-[10px] font-mono text-slate-400">{scoreReport.stabilization.score}/20 puan</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {scoreReport.stabilization.items.map((item) => (
+              <div
+                key={item.key}
+                className={`rounded-lg border px-2.5 py-2 text-[11px] ${
+                  item.ok ? 'border-emerald-500/40 bg-emerald-950/30'
+                    : item.partial ? 'border-amber-500/40 bg-amber-950/25'
+                      : 'border-rose-500/40 bg-rose-950/30'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-300">{item.label}</span>
+                  <span className="font-mono text-[10px] text-slate-400">{item.score}/{item.max}</span>
+                </div>
+                <div className="font-mono font-black text-slate-100 mt-0.5">{item.value}</div>
+                <div className="text-[9px] text-slate-400">hedef: {item.target}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {scenario.explanation && (
+        <section className="rounded-2xl border border-cyan-400/35 bg-cyan-950/25 p-4">
+          <h4 className="text-xs font-black uppercase tracking-wider text-cyan-300 mb-1.5">Klinik Özet &amp; Patofizyoloji</h4>
+          <p className="text-xs leading-relaxed text-slate-100">{scenario.explanation}</p>
+        </section>
+      )}
 
       <section className="rounded-2xl border border-violet-400/30 bg-gradient-to-br from-violet-950/40 via-slate-900 to-cyan-950/20 p-4 md:p-5">
         <div className="flex items-center gap-2 mb-3">
@@ -101,12 +156,12 @@ export default function AcilDebrief({
           </div>
         </div>
         <ul className="space-y-2 text-xs leading-relaxed text-slate-200">
-          {offlineDebrief.map((line, index) => <li key={index} className="flex gap-2"><span className="text-violet-300 font-black">•</span><span>{line}</span></li>)}
+          {(offlineDebrief || []).map((line, index) => <li key={index} className="flex gap-2"><span className="text-violet-300 font-black">•</span><span>{line}</span></li>)}
         </ul>
       </section>
 
       <p className="text-[10px] leading-relaxed text-slate-500">
-        Puan eğitim simülasyonu içindir: zorunlu adımlar 60 puan, ilaç/doz kayıt bandı 10 puan, süre 30 puandır; eşleşmeyen ilaç/birim ve belirli tehlikeli işlem ifadeleri puan kesintisi oluşturur. İsteğe bağlı ekip/uzman çağrıları puan ve tamamlanma şartına dahil edilmez. Bu puan gerçek klinik yeterlilik ölçümü değildir.
+        Puanlama: klinik adımlar 45 puan, ilaç ve doz hassasiyeti 20 puan, fizyolojik stabilizasyon 20 puan, ilk tepki ve toplam hız 15 puandır; yanlış ilaç, kontrendikasyon ve aşırı dozlar kesinti oluşturur.
       </p>
 
       <HandoffPanel scenario={scenario} {...handoffProps} />
@@ -141,7 +196,7 @@ export default function AcilDebrief({
             {latestBloodGasSample ? `Son kan gazı örneği · ${latestBloodGasSample.time}` : 'Başlangıç kan gazı / laboratuvar yorumu'}
           </h4>
           <div className="flex flex-wrap gap-1.5">
-            {displayedBloodGas.map((item) => (
+            {(displayedBloodGas || []).map((item) => (
               <span key={item.label} className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-[10px] font-mono text-slate-200">
                 <span className="text-slate-500">{item.label} </span>{item.value} {item.unit}
               </span>
@@ -164,7 +219,7 @@ export default function AcilDebrief({
             {appliedInterventions.length === 0 ? (
               <p className="text-slate-500 italic">Doğru adım uygulanmadı.</p>
             ) : (
-              appliedInterventions.map((item) => (
+              (appliedInterventions || []).map((item) => (
                 <div key={item.id} className="bg-slate-950 p-2.5 rounded-lg border border-emerald-500/30">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-emerald-200">{item.label}</span>
@@ -173,8 +228,7 @@ export default function AcilDebrief({
                     </span>
                   </div>
                   <p className="text-[10px] leading-relaxed text-slate-400 mt-1">
-                    {scenario.idealSteps.find((step) => step.step === scenario.requiredActions.findIndex((action) => action.id === item.id) + 1)?.rationale
-                      || 'Bu adım senaryonun ekip koordinasyonu ve yeniden değerlendirme hedeflerini destekler.'}
+                    {getRationale(scenario, item)}
                   </p>
                 </div>
               ))
@@ -194,7 +248,7 @@ export default function AcilDebrief({
             {incorrectActionCount === 0 ? (
               <p className="text-slate-500 italic">Gereksiz hamle yapılmadı.</p>
             ) : (
-              rawActionLog.filter((action) => !action.isCorrect).map((item, idx) => (
+              (rawActionLog || []).filter((action) => !action.isCorrect).map((item, idx) => (
                 <div key={idx} className="bg-slate-950 p-2.5 rounded-lg border border-rose-500/30">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-rose-200">{item.label}</span>
@@ -227,8 +281,7 @@ export default function AcilDebrief({
                     <span className="text-[10px] font-black bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">Eksik</span>
                   </div>
                   <p className="text-[10px] leading-relaxed text-slate-400 mt-1">
-                    {scenario.idealSteps.find((step) => step.step === scenario.requiredActions.findIndex((action) => action.id === item.id) + 1)?.rationale
-                      || 'Bu adım vaka hedefleri kapsamında yeniden gözden geçirilmelidir.'}
+                    {getRationale(scenario, item)}
                   </p>
                 </div>
               ))

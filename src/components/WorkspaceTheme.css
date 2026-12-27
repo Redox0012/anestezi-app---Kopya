@@ -188,6 +188,10 @@
 .workspace--acil .action-panel :is(input,select,textarea) {
   color: #283e5a !important; background-color: #fff !important; border-color: #bbcee6 !important;
 }
+.workspace--acil .action-panel .drug-pick-chip {
+  background: #ede0f5; color: #172033; border-color: #b89bc7;
+}
+.workspace--acil .action-panel .drug-pick-chip span:last-child { color: #475569; }
 .workspace--acil .acil-debrief [class*="bg-gradient-to-br"] {
   background: linear-gradient(135deg,#f4f7ff,#e7edff) !important;
   border-color: #bfceeb !important;

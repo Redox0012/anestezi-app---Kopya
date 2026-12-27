@@ -63,7 +63,7 @@ export default function App() {
                 ANESTEZİ KONSOLU
               </h1>
               <span className="bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
-                v2.11 EDU
+                v2.5 EDU
               </span>
             </div>
             <p className="text-[11px] text-slate-400 font-medium">İntraoperatif Vaka Simülatörü & İlaç Kabini</p>
@@ -135,7 +135,7 @@ export default function App() {
       </main>
 
       <footer className="bg-slate-900 border-t border-slate-800 py-3 px-4 text-center text-xs text-slate-500">
-        Anestezi Teknikerliği Acil / İdame Simülatörü & İlaç Rehberi v2.11 EDU
+        Anestezi Teknikerliği Acil / İdame Simülatörü & İlaç Rehberi v2.5 EDU
       </footer>
     </div>
   );
