@@ -294,7 +294,7 @@ export function EventModal({ event, patient, baseVitals, limits, rr, etco2Active
     const idx = event.steps.findIndex((s, i) => !done.includes(i) && (s.drugs || []).some((x) => x.n === form.drug));
     if (idx < 0) {
       if (event.steps.some((s, i) => done.includes(i) && (s.drugs || []).some((x) => x.n === form.drug))) { say('info', `${form.drug} için etki zaten sağlandı.`); return; }
-      onApplyDrug?.(form.drug, dose, form.unit);
+      onApplyDrug?.(form.drug, dose, form.unit, { bad: event.bad.includes(form.drug), overdose: false });
       if (event.bad.includes(form.drug)) bad(0.15, `${form.drug} bu olayda durumu kötüleştirir! Monitör geriledi.`);
       else { setPenalty((p) => Math.min(0.7, p + 0.05)); say('bad', `${form.drug} bu olayın tedavisinde yer almaz (hafif puan kaybı).`); }
       return;
@@ -309,7 +309,8 @@ export function EventModal({ event, patient, baseVitals, limits, rr, etco2Active
       if (test !== null) { chosenWin = candidate; v = test; break; }
     }
     if (v === null) { say('info', `Birim uygun değil. Bu ilaç için ${matchingWins.map((x) => x.unit).join(' veya ')} cinsinden hesapla (kilo: ${w} kg).`); return; }
-    onApplyDrug?.(form.drug, dose, form.unit);
+    const isCriticalOverdose = v > chosenWin.hi * 2;
+    onApplyDrug?.(form.drug, dose, form.unit, { bad: false, overdose: isCriticalOverdose });
     if (v < chosenWin.lo) { say('info', `${form.drug} dozu düşük kaldı (${v.toFixed(2)} ${chosenWin.unit}), etki yetersiz. Hedef ≈ ${chosenWin.lo}–${chosenWin.hi} ${chosenWin.unit}.`); return; }
     if (v > chosenWin.hi * 4) { setBumps((b) => b + 5); bad(0.4, `${form.drug} KRİTİK aşırı doz (${v.toFixed(1)} ${chosenWin.unit})! Hasta kötüleşti, hemodinami çöküyor.`); return; }
     if (v > chosenWin.hi * 2) { bad(0.25, `${form.drug} dozu tehlikeli derecede yüksek (${v.toFixed(2)} ${chosenWin.unit})! Hemodinami kötüleşti.`); return; }

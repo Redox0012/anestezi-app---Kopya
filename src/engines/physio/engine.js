@@ -371,7 +371,7 @@ function sub(s, h) {
   } else s.bronchoSpasm = clamp(s.bronchoSpasm - 0.01 * h, 0, 1);
   if (s.mh) {
     const m = s.mh; const targ = m.sev * (1 - o.antiMH);
-    m.H += (targ - m.H) * (1 - Math.exp(-h / (targ > m.H ? 480 : (o.antiMH > 0.3 ? 75 : 240))));
+    m.H += (targ - m.H) * (1 - Math.exp(-h / (targ > m.H ? 480 : (o.antiMH > 0.3 ? 45 : 240))));
   }
   let spinalF = 0;
   if (s.spinal) {
@@ -432,13 +432,14 @@ function sub(s, h) {
   const fads = clamp(0.05 + 0.42 * Math.max(0, 1 - coRel) ** 1.2 + (p.flags.copd ? 0.08 : 0) + (p.flags.asthma ? 0.03 : 0) + 0.012 * Math.max(0, inp.peep - 8) + 0.2 * s.bronchoSpasm, 0.03, 0.85);
   const vdTotMl = m.vdA + m.vt * fads;
   const vaL = (m.rr * Math.max(0, m.vt - vdTotMl)) / 1000;
-  // ---- CO2 (iki kompartmanlı)
+  // ---- CO2 (iki kompartmanlı; hiperkapnide eğitim amaçlı toparlanma hızı artırılır)
   const g = r.g * clamp(cv.co / p.co0, 0.2, 2);
   const hm = (h / 60) * GAS_EXCHANGE_RESPONSE;
+  const hmCo2 = (h / 60) * (r.P1 > 48 ? 1.85 : GAS_EXCHANGE_RESPONSE);
   const dP = (vco2 - (vaL / 0.863) * r.P1 - g * (r.P1 - r.B2)) / r.C1;
   const dB = (g * (r.P1 - r.B2)) / r.C2;
-  r.P1 = clamp(r.P1 + dP * hm, 5, 160);
-  r.B2 = clamp(r.B2 + dB * hm, 5, 160);
+  r.P1 = clamp(r.P1 + dP * hmCo2, 5, 160);
+  r.B2 = clamp(r.B2 + dB * hmCo2, 5, 160);
   // ---- O2 (alveoler hava + şant modeli)
   const frcEff = Math.max(0.3, p.frcL * (1 + 0.035 * inp.peep));
   const uptake = (vo2 / 1000) * clamp((r.fao2 - 0.03) / 0.09, 0, 1);
@@ -536,7 +537,7 @@ function sub(s, h) {
   // Bezold–Jarisch: düşük dolum + spinal
   if (spinalF > 0.5 && P < 0.62) hrT *= 1 - 0.35 * clamp((0.62 - P) / 0.3, 0, 1);
   if (mhH) hrT *= 1 + 0.35 * mhH;
-  hrT = clamp(hrT, p.child ? 35 : 20, p.infant ? 230 : 220);
+  hrT = clamp(hrT, p.child ? 35 : 20, p.infant ? 230 : 195);
   cv.hr += (hrT - cv.hr) * (1 - Math.exp(-h / 4));
   const hrF = clamp(cv.hr, 15, 230);
   const hrSV = 1 - 0.25 * clamp((hrF - 100) / 100, 0, 1.5) + clamp(0.003 * (p.hr0 - hrF), 0, 0.15);

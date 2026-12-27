@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   createPhysio, step as stepPhysio, snapshot, giveDrug, giveFluid, giveSpinal, setVolatile, setInputs,
   setStimulus, setAlveolarOxygen, triggerReaction, triggerMH, previewVentilation,
-  assessDrug, parseTags, medicationInput, ventilatorInputs,
+  assessDrug, parseTags, medicationInput, ventilatorInputs, noteArrestDrug, drainEvents,
 } from './engines/physio/index.js';
 export { infusionMgPerMin } from './engines/physio/index.js';
 
@@ -73,7 +73,8 @@ export function administer(sim, row, cfg = {}) {
     giveDrug(sim, input.key, input.value * (intravascular ? 0.7 : 0.3), { sec: intravascular ? 120 : 900 });
     return true;
   }
-  if (input.key === 'lidocaine_sys') { giveDrug(sim, input.key, input.value, { sec: 60 }); return true; }
+  if (input.key === 'lidocaine_sys') { noteArrestDrug(sim, 'lidocaine_sys', input.value); giveDrug(sim, input.key, input.value, { sec: 60 }); return true; }
+  noteArrestDrug(sim, input.key, input.value);
   giveDrug(sim, input.key, input.value * (input.key === 'salbutamol' ? 0.12 : 1), input.key === 'salbutamol' ? { sec: 300 } : input.key === 'dantrolene' ? { sec: 45 } : undefined);
   return true;
 }
@@ -152,7 +153,7 @@ export function useIdamePhysio(cfg) {
     [patient.id, runKey],
   );
   const latest = useLatest(cfg);
-  const [live, setLive] = useState({ id: null, snap: null, safety: [], findings: [] });
+  const [live, setLive] = useState({ id: null, snap: null, safety: [], findings: [], events: [] });
 
   useEffect(() => {
     if (!running) return undefined;
@@ -160,7 +161,8 @@ export function useIdamePhysio(cfg) {
       const c = latest.current;
       applyContext(sim, c);
       const snap = stepPhysio(sim, c.speed || 1);
-      setLive({ id: sim.id, snap, safety: [...sim.extra.safety], findings: describeFindings(snap) });
+      const events = drainEvents(sim);
+      setLive({ id: sim.id, snap, safety: [...sim.extra.safety], findings: describeFindings(snap), events });
     }, 1000);
     return () => clearInterval(id);
   }, [running, sim, latest]);

@@ -352,7 +352,7 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
                     vitals={vitals}
                     rr={respRate}
                     limits={alarmLimits}
-                    sensors={sensors}
+                    sensors={arrest ? { ecg: true, spo2: false, nibp: true } : sensors}
                     onToggle={toggleSensor}
                     onConnectAll={connectAll}
                     soundEnabled={soundEnabled && !activeEvent}
@@ -361,6 +361,7 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
                     stepLabel={STEPS[stepIndex]?.label}
                     title={patient.title}
                     ppeak={respiratoryState.peakPressure}
+                    rhythm={arrest ? (physioSnap.arrestState?.rhythm === 'pvt' ? 'vt' : physioSnap.arrestState?.rhythm) : (vitals.hr < 50 ? 'brady' : 'sinus')}
                     synchronized
                     obstructiveCapno={(physioSnap?.bronchospasm ?? 0) > 0.25}
                     onOpenVentilatorSettings={() => setVentSettingsOpen(true)}
@@ -412,7 +413,11 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
                   soundEnabled={soundEnabled}
                   analgesia={physioSnap.analgesia}
                   ventSettings={ventSettings}
-                  onApplyDrug={(drug, dose, unit) => administer(physio.sim, { drug, dose, unit }, { airway })}
+                  onApplyDrug={(drug, dose, unit, meta) => {
+                    // Olay penceresindeki aşırı/yanlış dozlar ana fizyoloji motorunu 230 bpm'e kilitlemesin
+                    if (meta?.overdose || meta?.bad) return;
+                    administer(physio.sim, { drug, dose, unit }, { airway });
+                  }}
                   onOpenVentilatorSettings={() => setVentSettingsOpen(true)}
                   onFinish={(res) => { setEventResults((previous) => [...previous, res]); setActiveEvent(null); }}
                 />,
