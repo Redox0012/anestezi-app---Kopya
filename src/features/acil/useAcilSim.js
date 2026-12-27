@@ -28,6 +28,8 @@ export function useAcilSim({ isActive, audioMuted }) {
   const [vitals, setVitals] = useState({ hr: 80, rr: 14, bpSys: 120, bpDia: 80, spo2: 98, etco2: 36, ppeak: 16, temp: 36.6, bis: 48, tof: 100 });
   const acilPhysioRef = useRef(null);
   const acilAbsRef = useRef(null);
+  const acuteActionOffsetsRef = useRef({});
+  const motorArrestRef = useRef(false);
   const [ventMech, setVentMech] = useState(null);
   const [ventPreview, setVentPreview] = useState(null);
   const scenarioRunRef = useRef(0);
@@ -168,8 +170,21 @@ export function useAcilSim({ isActive, audioMuted }) {
         const prevOff = mechanismOffsetsRef.current;
         const deficit = volumeDeficitEstimate(currentScenario.initialVitals, (baseTargets.hr ?? 0) - (prevOff.hr || 0), (baseTargets.bpSys ?? 0) - (prevOff.bpSys || 0));
         const eo = acilStep(acilEngine, simulationSpeed, ventRef.current, deficit, { spo2: baseTargets.spo2 ?? 98, etco2: baseTargets.etco2 ?? 38, ppeak: baseTargets.ppeak ?? 18 });
-        acilAbsRef.current = eo.abs;
+        const actionOffsets = acuteActionOffsetsRef.current;
+        acilAbsRef.current = {
+          ...eo.abs,
+          spo2: Math.max(0, Math.min(100, eo.abs.spo2 + (actionOffsets.spo2 || 0))),
+          etco2: Math.max(0, eo.abs.etco2 + (actionOffsets.etco2 || 0)),
+          ppeak: Math.max(5, Math.min(60, eo.abs.ppeak + (actionOffsets.ppeak || 0))),
+        };
         setVentMech(eo.snap);
+        if (eo.snap.arrest && !motorArrestRef.current) {
+          motorArrestRef.current = true;
+          addLog('Fizyoloji motoru: ağır dolaşım çöküşü eşiği aşıldı; arrest durumu başladı. Ekip yanıtını ve vital eğilimini izleyin.', 'warning');
+        } else if (!eo.snap.arrest && motorArrestRef.current) {
+          motorArrestRef.current = false;
+          addLog('Fizyoloji motoru: dolaşım arrest eşiğinin üzerine çıktı; ROSC benzeri toparlanma gözlendi. Yakın izlem sürüyor.', 'success');
+        }
         const nextMechanismOffsets = {
           hrEngine: eo.hr, sysEngine: eo.bpSys, diaEngine: eo.bpDia,
           hr: eo.hr - pd.vagalTone * 24 + pd.sympatheticTone * 26 + pd.indirectSympathetic * 13 + pd.betaAgonism * 12 - pd.betaBlockade * 18,
@@ -252,6 +267,8 @@ export function useAcilSim({ isActive, audioMuted }) {
     cumDoseRef.current = {};
     acilPhysioRef.current = null;
     acilAbsRef.current = null;
+    acuteActionOffsetsRef.current = {};
+    motorArrestRef.current = false;
     setSimulationSpeed(getSettings().defaultSpeed);
     setScenarioStarted(true);
     setScenarioFinished(false);
@@ -284,6 +301,8 @@ export function useAcilSim({ isActive, audioMuted }) {
     setSimulationPaused(false);
     setSimulationSpeed(1);
     acilPhysioRef.current = null;
+    acuteActionOffsetsRef.current = {};
+    motorArrestRef.current = false;
     setCurrentScenarioIndex(idx);
     setScenarioStarted(false);
     setScenarioFinished(false);
@@ -372,6 +391,10 @@ export function useAcilSim({ isActive, audioMuted }) {
       newApplied.push(matchedReq);
       if (matchedReq.impact && type !== 'drug') {
         const effectScale = 1;
+        ['spo2', 'etco2', 'ppeak'].forEach((key) => {
+          const value = matchedReq.impact[key];
+          if (Number.isFinite(value)) acuteActionOffsetsRef.current[key] = (acuteActionOffsetsRef.current[key] || 0) + value * effectScale;
+        });
         if (matchedReq.impact.hr) newTargets.hr = Math.max(30, Math.min(185, newTargets.hr + matchedReq.impact.hr * effectScale));
         if (matchedReq.impact.bpSys) newTargets.bpSys = Math.max(35, Math.min(220, newTargets.bpSys + matchedReq.impact.bpSys * effectScale));
         if (matchedReq.impact.bpDia) newTargets.bpDia = Math.max(20, Math.min(130, newTargets.bpDia + matchedReq.impact.bpDia * effectScale));
