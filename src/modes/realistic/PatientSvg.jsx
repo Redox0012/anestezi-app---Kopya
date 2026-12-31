@@ -24,6 +24,7 @@ function PatientSvg({
   airway = 'Maske / Yok',
   preoxActive = false,
   commandResponse = null,
+  bolusFlash = null,
   sensors = { ecg: false, spo2Side: null, nibpSide: null, bis: false, tof: false },
   ivArms = { left: { open: false, gauge: '18G' }, right: { open: false, gauge: '18G' } },
   ivActive = false,
@@ -31,6 +32,7 @@ function PatientSvg({
   spo2Blocked = false,
   surgeryActive = false,
   surgeryPaused = false,
+  surgeryCompleted = false,
   bleedingActive = false,
   onHotspot,
 }) {
@@ -52,8 +54,9 @@ function PatientSvg({
   const cyanosis = clamp((92 - spo2) / 18, 0, 1);
   const pallor = clamp((68 - map) / 28, 0, 1);
   const sweating = sym > 1.28 || (bis > 60 && hr > 105);
-  const lightAnesthesia = (bis > 65 && nmbBlock < 0.7) || commandResponse === 'eyes';
-  const handActive = lightAnesthesia || commandResponse === 'hand';
+  const eyesWideOpen = (bis > 76 && nmbBlock < 0.7) || commandResponse === 'eyes';
+  const eyesDrowsy = !eyesWideOpen && bis >= 60 && nmbBlock < 0.85;
+  const handActive = eyesWideOpen || commandResponse === 'hand';
   const grimace = (bis > 58 && sym > 1.18) || cyanosis > 0.45;
 
   const skinColor = useMemo(() => {
@@ -136,12 +139,11 @@ function PatientSvg({
           <rect x="276" y={torsoY + 4} width="180" height={torsoH - 8} fill={vp.drapeColor} />
           <rect x="292" y={torsoY + 8} width="4" height={torsoH - 16} fill="#e2e8f0" fillOpacity="0.25" />
 
-          {/* Cerrahi ekip çağrıldığında Pixel Yeşil Steril Örtü */}
-          {surgeryActive && (
+          {/* Cerrahi ekip çağrıldığında Pixel Yeşil Steril Örtü; kapatınca steril pansuman */}
+          {surgeryActive && !surgeryCompleted && (
             <g>
               <rect x="232" y={torsoY - 8} width="236" height={torsoH + 16} fill="#14532d" />
               <rect x="236" y={torsoY - 4} width="228" height={torsoH + 8} fill="#15803d" />
-              {/* Steril fenestrasyon (ameliyat penceresi) */}
               <rect x="284" y="136" width="68" height="48" fill={bleedingActive && !surgeryPaused ? '#ef4444' : '#86efac'} />
               <rect x="288" y="140" width="60" height="40" fill={skinColor} />
               <rect x="296" y="158" width="44" height="4" fill="#991b1b" />
@@ -154,6 +156,20 @@ function PatientSvg({
               {surgeryPaused && (
                 <rect x="288" y="140" width="60" height="40" fill="#0f172a" fillOpacity="0.45" />
               )}
+              {/* Pixel Cerrahi Mayo Alet Masası */}
+              <rect x="442" y="218" width="48" height="32" fill="#334155" />
+              <rect x="446" y="222" width="40" height="24" fill="#0284c7" />
+              <rect x="452" y="226" width="18" height="3" fill="#e2e8f0" />
+              <rect x="452" y="232" width="24" height="3" fill="#cbd5e1" />
+              <rect x="452" y="238" width="14" height="3" fill="#e2e8f0" />
+            </g>
+          )}
+          {surgeryCompleted && (
+            <g>
+              {/* Kapatma sonrası steril gazlı bez pansuman */}
+              <rect x="290" y="148" width="52" height="24" fill="#f8fafc" />
+              <rect x="294" y="152" width="44" height="16" fill="#e2e8f0" />
+              <rect x="302" y="158" width="28" height="4" fill="#94a3b8" />
             </g>
           )}
         </g>
@@ -227,9 +243,12 @@ function PatientSvg({
                 <title>{hasIv ? `${isLeft ? 'Sol' : 'Sağ'} Kol IV Açık (Yönetmek için tıklayın)` : `${isLeft ? 'Sol' : 'Sağ'} Koldan IV Damar Yolu Aç`}</title>
                 {hasIv ? (
                   <g>
-                    <rect x="244" y={y + 4} width="16" height="12" fill={ivActive ? '#22d3ee' : '#38bdf8'} />
+                    <rect x="244" y={y + 4} width="16" height="12" fill={bolusFlash === side ? '#4ade80' : ivActive ? '#22d3ee' : '#38bdf8'} />
                     <rect x="248" y={y + 6} width="8" height="8" fill="#f8fafc" />
-                    <rect x="252" y={isLeft ? 20 : y + 16} width="3" height={isLeft ? y - 16 : 308 - (y + 16)} fill="#38bdf8" />
+                    <rect x="252" y={isLeft ? 20 : y + 16} width="3" height={isLeft ? y - 16 : 308 - (y + 16)} fill={bolusFlash === side ? '#4ade80' : '#38bdf8'} />
+                    {bolusFlash === side && (
+                      <rect x="238" y={y} width="28" height="20" fill="#4ade80" fillOpacity="0.45" className="animate-ping" />
+                    )}
                   </g>
                 ) : (
                   <g className="rm-hotspot-ring">
@@ -326,12 +345,19 @@ function PatientSvg({
           <g className="rm-hotspot" onClick={() => onHotspot?.('pupil')}>
             <title>Pupilla & Işık Refleksi Muayenesi</title>
             <rect x="120" y="140" width="18" height="40" fill="transparent" />
-            {lightAnesthesia ? (
+            {eyesWideOpen ? (
               <g className="rm-eyes-open">
                 <rect x="126" y="148" width="6" height="6" fill="#ffffff" />
                 <rect x="128" y="150" width="3" height="3" fill="#0f172a" />
                 <rect x="126" y="166" width="6" height="6" fill="#ffffff" />
                 <rect x="128" y="168" width="3" height="3" fill="#0f172a" />
+              </g>
+            ) : eyesDrowsy ? (
+              <g>
+                <rect x="126" y="149" width="5" height="3" fill="#e2e8f0" />
+                <rect x="128" y="150" width="2" height="2" fill="#0f172a" />
+                <rect x="126" y="167" width="5" height="3" fill="#e2e8f0" />
+                <rect x="128" y="168" width="2" height="2" fill="#0f172a" />
               </g>
             ) : (
               <g fill="#1e293b">
@@ -402,9 +428,14 @@ function PatientSvg({
             Terleme / Sempatik Yanıt
           </span>
         )}
-        {lightAnesthesia && (
+        {eyesWideOpen && (
           <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-cyan-500/20 border border-cyan-400/50 text-cyan-200">
-            Yüzeyel Anestezi (Göz Kırpma / Parmak Hareketi)
+            Uyanık / Yüzeyel (Göz Açık · Parmak Hareketi)
+          </span>
+        )}
+        {eyesDrowsy && (
+          <span className="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 border border-amber-400/50 text-amber-200">
+            İndüksiyon / Dalıyor (Göz Kapakları Ağırlaştı)
           </span>
         )}
         {surgeryActive && mac < 0.55 && (
