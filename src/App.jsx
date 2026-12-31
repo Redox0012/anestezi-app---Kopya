@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Activity, Award, BookOpen, Settings, Stethoscope, Volume2, VolumeX } from 'lucide-react';
+import { Activity, Award, BookOpen, Monitor, Settings, Stethoscope, Volume2, VolumeX } from 'lucide-react';
 import BackgroundDecor from './BackgroundDecor.jsx';
 import WorkspaceTheme from './components/WorkspaceTheme.jsx';
 import AcilPage from './features/acil/AcilPage.jsx';
@@ -10,6 +10,7 @@ import { SIMULATED_DRUG_EFFECTS, DRUG_SCENARIO_MAP, categoryIcon } from './utils
 import './PracticeHub.css';
 
 const IdameSimulation = lazy(() => import('./IdameWorkflow.jsx'));
+const RealisticPage = lazy(() => import('./modes/realistic/RealisticPage.jsx'));
 const ProfileTab = lazy(() => import('./ProfileTab.jsx'));
 const DrugGuide = lazy(() => import('./DrugGuide.jsx'));
 const SettingsTab = lazy(() => import('./SettingsTab.jsx'));
@@ -19,6 +20,7 @@ const DOSE_INFO = { ...BASE_DOSE_INFO, ...EXTRA_DOSE_INFO };
 const TABS = [
   { id: 'simulator', label: 'Acil Simülasyon', icon: Stethoscope, activeClass: 'bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 shadow-lg shadow-emerald-500/25' },
   { id: 'idame', label: 'İdame Simülasyonu', icon: Activity, activeClass: 'bg-gradient-to-r from-emerald-200 to-teal-200 text-slate-950 shadow-lg shadow-emerald-500/25' },
+  { id: 'realistic', label: 'Gerçekçi Mod', icon: Monitor, activeClass: 'bg-gradient-to-r from-cyan-400 to-sky-300 text-slate-950 shadow-lg shadow-cyan-500/25' },
   { id: 'profile', label: 'Profilim', icon: Award, activeClass: 'bg-gradient-to-r from-amber-300 to-orange-300 text-slate-950 shadow-lg shadow-amber-500/25' },
   { id: 'guide', label: 'İlaç Rehberi & Dozlar', icon: BookOpen, activeClass: 'bg-gradient-to-r from-violet-400 to-indigo-400 text-slate-950 shadow-lg shadow-violet-500/25' },
   { id: 'settings', label: 'Ayarlar', icon: Settings, activeClass: 'bg-gradient-to-r from-cyan-300 to-sky-300 text-slate-950 shadow-lg shadow-cyan-500/25' },
@@ -113,6 +115,11 @@ export default function App() {
           {visitedTabs.idame && (
             <div hidden={activeTab !== 'idame'}>
               <IdameSimulation key={idameResetKey} audioMuted={audioMuted} setAudioMuted={setAudioMuted} isActive={activeTab === 'idame'} />
+            </div>
+          )}
+          {visitedTabs.realistic && (
+            <div hidden={activeTab !== 'realistic'}>
+              <WorkspaceTheme variant="idame"><RealisticPage isActive={activeTab === 'realistic'} audioMuted={audioMuted} doseInfo={DOSE_INFO} /></WorkspaceTheme>
             </div>
           )}
           {activeTab === 'profile' && <WorkspaceTheme variant="profile"><ProfileTab /></WorkspaceTheme>}

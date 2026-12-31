@@ -1,0 +1,283 @@
+/* Gerçekçi Mod - İzole Ameliyathane Sahnesi & 2D Karakter Stilleri */
+
+.rm-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: calc(100vh - 135px);
+  color: #e2e8f0;
+}
+
+.rm-stage {
+  position: relative;
+  flex: 1;
+  min-height: 540px;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background:
+    radial-gradient(circle at 50% 42%, rgba(20, 184, 166, 0.14), transparent 55%),
+    radial-gradient(circle at 50% 10%, rgba(186, 230, 253, 0.1), transparent 40%),
+    linear-gradient(180deg, #0b1322 0%, #0f1b2e 55%, #09111e 100%);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px;
+}
+
+/* Ameliyathane zemin fayans ızgarası */
+.rm-floor-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+}
+
+/* Üst kompakt hasta özet kartı */
+.rm-topbar {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rm-patient-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 16px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  text-align: left;
+  max-width: 720px;
+}
+
+.rm-patient-pill:hover {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.7);
+  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.18);
+}
+
+/* Köşe mini monitör */
+.rm-mini-monitor {
+  background: rgba(2, 6, 23, 0.92);
+  border: 1.5px solid rgba(34, 211, 238, 0.45);
+  border-radius: 16px;
+  padding: 8px 12px;
+  min-width: 245px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  text-align: left;
+}
+
+.rm-mini-monitor:hover {
+  transform: translateY(-1px);
+  border-color: #22d3ee;
+  box-shadow: 0 12px 32px rgba(34, 211, 238, 0.22);
+}
+
+.rm-mini-monitor.is-alarm {
+  border-color: rgba(244, 63, 94, 0.85);
+  box-shadow: 0 0 22px rgba(244, 63, 94, 0.32);
+}
+
+/* Ana ameliyathane orta alanı */
+.rm-arena {
+  position: relative;
+  z-index: 5;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 185px minmax(280px, 1fr) 170px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 4px;
+}
+
+@media (max-width: 900px) {
+  .rm-arena {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+/* Tıklanabilir sahne objeleri (Anestezi cihazı, Defter, Ekipman) */
+.rm-prop-btn {
+  position: relative;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 18px;
+  padding: 10px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #e2e8f0;
+}
+
+.rm-prop-btn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 12px 26px rgba(14, 165, 233, 0.2);
+}
+
+.rm-prop-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+}
+
+/* 2D Hasta SVG Animasyonları */
+.rm-patient-wrap {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+@keyframes rm-breathe {
+  0%, 100% { transform: scale(1) translateY(0); }
+  40% { transform: scale(var(--breath-scale, 1.03)) translateY(-2px); }
+}
+
+.rm-chest-active {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rm-breathe var(--breath-dur, 4s) ease-in-out infinite;
+}
+
+.rm-chest-apnea {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1);
+}
+
+@keyframes rm-finger-twitch {
+  0%, 82%, 100% { transform: rotate(0deg); }
+  88% { transform: rotate(-10deg); }
+  94% { transform: rotate(7deg); }
+}
+
+.rm-hand-awake {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: rm-finger-twitch 2.4s ease-in-out infinite;
+}
+
+@keyframes rm-blink {
+  0%, 88%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.12); }
+}
+
+.rm-eyes-open {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rm-blink 3.8s ease-in-out infinite;
+}
+
+@keyframes rm-sweat-fall {
+  0% { transform: translateY(0); opacity: 0.9; }
+  80% { transform: translateY(10px); opacity: 0.85; }
+  100% { transform: translateY(14px); opacity: 0; }
+}
+
+.rm-sweat-drop {
+  animation: rm-sweat-fall 1.7s ease-in infinite;
+}
+
+@keyframes rm-bellows-bob {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(0.72); }
+}
+
+.rm-mini-bellows {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: rm-bellows-bob var(--breath-dur, 4s) ease-in-out infinite;
+}
+
+/* Alt ekipman & defter çubuğu */
+.rm-bottom-dock {
+  position: relative;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.rm-modal-card {
+  width: 100%;
+  max-width: 720px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+}
+
+/* Etkileşimli Sensör / Damar Yolu Hotspotları */
+@keyframes rm-hotspot-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.78; }
+  50% { transform: scale(1.18); opacity: 0.35; }
+}
+
+.rm-hotspot {
+  cursor: pointer;
+}
+
+.rm-hotspot-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rm-hotspot-pulse 1.8s ease-in-out infinite;
+}
+
+.rm-hotspot:hover circle,
+.rm-hotspot:hover rect {
+  filter: brightness(1.25);
+}
+
+@keyframes rm-cuff-squeeze {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.08); }
+}
+
+.rm-cuff-inflating {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rm-cuff-squeeze 0.9s ease-in-out infinite;
+}
