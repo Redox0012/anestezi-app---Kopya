@@ -93,6 +93,9 @@ export function applyRecordedMedication(sim, row, cfg) {
 
 function applyContext(sim, c) {
   const device = c.airway === 'ETT' || c.airway === 'LMA' ? c.airway : 'none';
+  if (Number.isFinite(Number(c.ventSettings?.sevo)) && c.step !== 'emergence') {
+    setVolatile(sim, 'sevoflurane', Number(c.ventSettings.sevo));
+  }
   setInputs(sim, {
     ...ventilatorInputs(c.ventSettings, device),
     posFactor: /trendelenburg|prone|yüzüstü|litotomi/i.test(c.position || c.patient.position || '') ? 0.9 : 1,

@@ -5,7 +5,7 @@ import {
   acilArrestReport, drainAcilEvents, acilCallCode, acilStartCpr, acilStopCpr, acilRotateCompressor, acilAttachDefib, acilRhythmCheck, acilShock,
   acilForceArrest, scheduleAcilReactions, getAcilLabs, acilArrestState,
 } from '../../acilPhysio.js';
-import { giveFluid, startRecruitment } from '../../engines/physio/index.js';
+import { giveFluid, startRecruitment, setVolatile } from '../../engines/physio/index.js';
 import { convert } from '../../DrugKnowledge.js';
 import { sting as stingFx, chime, applyClick, tickClick, getAudio } from '../../monitorSound.js';
 import { doseResponse, effectSiteExposure, getPharmacologyProfile, interactionFactor, patientSensitivity, deriveAnestheticPharmacodynamics, integrateVitals } from '../../engines/physio/index.js';
@@ -46,7 +46,7 @@ export function useAcilSim({ isActive, audioMuted }) {
   const physiologyTargetsRef = useRef(physiologyTargets);
   useEffect(() => { physiologyTargetsRef.current = physiologyTargets; }, [physiologyTargets]);
 
-  const [ventSettings, setVentSettings] = useState(() => createAcuteVentSettings(CLINICAL_SCENARIOS[0].patient));
+  const [ventSettings, setVentSettings] = useState(() => createAcuteVentSettings(CLINICAL_SCENARIOS[0].patient, CLINICAL_SCENARIOS[0]));
   const [ventSettingsOpen, setVentSettingsOpen] = useState(false);
   const [bloodGasSamples, setBloodGasSamples] = useState([]);
   const [simulatedRbcUnits, setSimulatedRbcUnits] = useState(0);
@@ -168,13 +168,19 @@ export function useAcilSim({ isActive, audioMuted }) {
     }
   };
 
-  // Ventilatör ayarı değiştiğinde type: 'vent' gereksinimlerini otomatik doğrula
+  // Ventilatör ayarı değiştiğinde type: 'vent' gereksinimlerini ve vaporizatör kapatmayı otomatik doğrula
   const checkVentRequiredActions = (nextVent) => {
     if (!scenarioStarted || scenarioFinished) return;
+    if (acilPhysioRef.current && Number.isFinite(Number(nextVent.sevo))) {
+      setVolatile(acilPhysioRef.current.sim, 'sevoflurane', Number(nextVent.sevo));
+    }
     const doneIds = new Set(appliedInterventionsRef.current.map((a) => a.id));
-    const newlyMatched = currentScenario.requiredActions.filter(
-      (req) => req.type === 'vent' && req.ventCheck && !doneIds.has(req.id) && matchesVentCheck(req.ventCheck, nextVent),
-    );
+    const newlyMatched = currentScenario.requiredActions.filter((req) => {
+      if (doneIds.has(req.id)) return false;
+      if (req.type === 'vent' && req.ventCheck && matchesVentCheck(req.ventCheck, nextVent)) return true;
+      if (req.id === 'stop_gas' && Number(nextVent.sevo) === 0) return true;
+      return false;
+    });
     if (newlyMatched.length === 0) return;
     if (firstActionSecRef.current === null && newlyMatched.length > 0) {
       firstActionSecRef.current = simSec();
@@ -187,7 +193,7 @@ export function useAcilSim({ isActive, audioMuted }) {
       ...prev,
       ...newlyMatched.map((req) => ({
         time: formatTime(elapsedTime),
-        label: `Ventilatör: ${req.label}`,
+        label: req.id === 'stop_gas' ? 'Vaporizatör: Sevofluran kapatıldı (%0)' : `Ventilatör: ${req.label}`,
         kind: 'vent',
         doseBand: null,
         isCorrect: true,
@@ -198,7 +204,7 @@ export function useAcilSim({ isActive, audioMuted }) {
       })),
     ]);
     newlyMatched.forEach((req) => {
-      addLog(`Ventilatör müdahalesi algılandı: ${req.label}. Gaz değişimi ve basınç yanıtını monitörden izle.`, 'success');
+      addLog(req.id === 'stop_gas' ? 'Sevofluran vaporizatörü %0 konumuna getirildi; gaz atılımı başladı.' : `Ventilatör müdahalesi algılandı: ${req.label}. Gaz değişimi ve basınç yanıtını monitörden izle.`, 'success');
     });
     checkCompletionChime(nextApplied);
   };
@@ -396,7 +402,7 @@ export function useAcilSim({ isActive, audioMuted }) {
     resetHandoff();
     setConsultationUsed(false);
     setConsultationMessage(null);
-    const nextVent = createAcuteVentSettings(currentScenario.patient);
+    const nextVent = createAcuteVentSettings(currentScenario.patient, currentScenario);
     setVentSettings(nextVent);
     setVentMech(null);
     setVentPreview(null);
@@ -436,7 +442,7 @@ export function useAcilSim({ isActive, audioMuted }) {
     setScenarioFinished(false);
     resetHandoff();
     const sc = CLINICAL_SCENARIOS[idx];
-    const nextVent = createAcuteVentSettings(sc.patient);
+    const nextVent = createAcuteVentSettings(sc.patient, sc);
     setVentSettings(nextVent);
     setVentMech(null);
     setVentPreview(null);
@@ -578,6 +584,9 @@ export function useAcilSim({ isActive, audioMuted }) {
     // Fiziksel hızlı aksiyonları doğrudan motora bağla (sadece eşleştiğinde değil her zaman!)
     if (quickActionId === 'o2_100') {
       setVentSettings((prev) => ({ ...prev, fio2: 100 }));
+    }
+    if (quickActionId === 'stop_gas' || matchedReq?.id === 'stop_gas') {
+      setVentSettings((prev) => ({ ...prev, sevo: 0 }));
     }
     if (quickActionId && quickActionId !== 'rbc_unit') {
       relieveAcilPathology(acilEngine, quickActionId);

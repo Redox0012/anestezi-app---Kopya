@@ -164,12 +164,18 @@ export const createSimulatedBloodGas = (clinicalContext, scenario, currentVitals
   return rows;
 };
 
-export const createAcuteVentSettings = (patient) => {
+export const createAcuteVentSettings = (patient, scenario = null) => {
   const ageValue = Number.parseFloat(patient.age) || 35;
   const age = /ay/i.test(patient.age) ? ageValue / 12 : /hafta|gün/i.test(patient.age) ? ageValue / 52 : ageValue;
   const rate = age < 1 ? 32 : age < 5 ? 24 : age < 12 ? 18 : 14;
   const male = isMale(patient.sex);
   const predictedWeight = age < 12 ? patient.weight : Math.max(40, (male ? 50 : 45.5) + 0.91 * (patient.height - 152.4));
-  return { mode: 'VCV', rate, vt: Math.round(predictedWeight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2 };
+  const path = scenario?.pathology || {};
+  const iv = scenario?.initialVitals || {};
+  let sevo = 0;
+  if (Number.isFinite(path.sevoDial)) sevo = path.sevoDial;
+  else if (Number.isFinite(iv.bis) && iv.bis < 55) sevo = 2.0;
+  else if (Number.isFinite(iv.bis) && iv.bis < 75 && path.kind !== 'opioid_apnea' && path.kind !== 'residual_nmb') sevo = 1.1;
+  return { mode: 'VCV', rate, vt: Math.round(predictedWeight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2, sevo };
 };
 
