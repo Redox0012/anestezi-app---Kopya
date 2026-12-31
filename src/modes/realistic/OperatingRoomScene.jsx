@@ -20,19 +20,16 @@ export default function OperatingRoomScene({
   monitorSoundOn,
   onToggleMonitorSound,
   sensors,
-  ivState,
+  ivArms,
+  ivActive,
   nibpInflating,
   spo2Blocked,
   surgeryState,
   onCallSurgery,
   onToggleSurgeryPause,
-  onPreox,
-  onIntubateEtt,
-  onInsertLma,
   onOpenStethoscope,
   onCommandEye,
   onCommandHand,
-  onExtubate,
   onTriggerNibp,
   onHotspot,
   onOpenHistory,
@@ -46,7 +43,7 @@ export default function OperatingRoomScene({
   const ecgOn = Boolean(sensors.ecg);
   const spo2On = Boolean(sensors.spo2Side) && !spo2Blocked;
   const nibpOn = Boolean(sensors.nibpSide);
-  const etco2On = airway !== 'Maske / Yok';
+  const etco2On = airway === 'ETT' || airway === 'LMA';
 
   const hr = ecgOn ? Math.round(snap?.hr ?? caseData.initialVitals.hr) : null;
   const spo2 = spo2On ? Math.round(snap?.spo2 ?? 98) : null;
@@ -70,6 +67,7 @@ export default function OperatingRoomScene({
     : alarm
       ? 'ring-2 ring-amber-400/70'
       : '';
+  const anyIvOpen = ivArms.left.open || ivArms.right.open;
 
   return (
     <div className={`rm-stage ${stageBorder}`}>
@@ -78,13 +76,13 @@ export default function OperatingRoomScene({
       {/* Üst Satır: Kompakt Hasta Özet Kartı + Köşe Mini Monitör */}
       <div className="rm-topbar">
         <button type="button" onClick={onOpenHistory} className="rm-patient-pill" title="Detaylı öykü ve kan gazı için tıklayın">
-          <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded bg-cyan-500/20 border-2 border-cyan-400/50 flex items-center justify-center shrink-0">
             <Stethoscope className="w-5 h-5 text-cyan-300" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-black text-slate-100 truncate">{pt.operation}</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-slate-700">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">
                 {pt.age} · {pt.sex} · {pt.weight} kg · {pt.height} cm
               </span>
             </div>
@@ -145,7 +143,7 @@ export default function OperatingRoomScene({
                 type="button"
                 onClick={onTriggerNibp}
                 disabled={nibpInflating}
-                className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-[10px] font-bold text-rose-300 border border-rose-500/30"
+                className="flex-1 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-[10px] font-bold text-rose-300 border border-rose-500/30"
               >
                 {nibpInflating ? 'Manşon Şişiyor...' : 'NIBP Ölç'}
               </button>
@@ -154,25 +152,25 @@ export default function OperatingRoomScene({
               type="button"
               onClick={onToggleMonitorSound}
               title={monitorSoundOn ? 'Nabız bip ve alarm sesini kapat' : 'Nabız bip ve alarm sesini aç'}
-              className={`px-2 py-1 rounded-lg text-[10px] font-bold border flex items-center gap-1 ${
+              className={`px-2 py-1 rounded text-[10px] font-bold border flex items-center gap-1 ${
                 monitorSoundOn
                   ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
                   : 'bg-slate-900 border-slate-700 text-slate-400'
               }`}
             >
               {monitorSoundOn ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
-              {monitorSoundOn ? 'Ses' : 'Sessiz'}
+              {monitorSoundOn ? 'Ses Açık' : 'Sessiz'}
             </button>
           </div>
 
           {sameArm && (
-            <div className="mt-1.5 text-[10px] text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded-lg px-2 py-1 flex items-center gap-1">
+            <div className="mt-1.5 text-[10px] text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded px-2 py-1 flex items-center gap-1">
               <AlertTriangle className="w-3 h-3 shrink-0" />
               <span>{spo2Blocked ? 'Aynı kol ölçümü: SpO₂ kesildi!' : 'Manşon & SpO₂ aynı kolda'}</span>
             </div>
           )}
           {(lowMacWarn || highMacWarn) && (
-            <div className="mt-1.5 text-[10px] text-rose-200 bg-rose-500/20 border border-rose-500/40 rounded-lg px-2 py-1 flex items-center gap-1">
+            <div className="mt-1.5 text-[10px] text-rose-200 bg-rose-500/20 border border-rose-500/40 rounded px-2 py-1 flex items-center gap-1">
               <AlertTriangle className="w-3 h-3 shrink-0" />
               <span>{lowMacWarn ? 'Düşük MAC · Farkındalık Riski' : 'Yüksek MAC · Hipotansiyon Riski'}</span>
             </div>
@@ -181,13 +179,13 @@ export default function OperatingRoomScene({
       </div>
 
       {/* Cerrahi Ekip Durum Çubuğu & Cerrah Replikleri */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 bg-slate-950/75 border border-slate-800/90 rounded-2xl px-3 py-2 my-1">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 bg-slate-950/85 border-2 border-slate-800 rounded px-3 py-2 my-1">
         <div className="flex flex-wrap items-center gap-2">
           {!surgeryState?.active ? (
             <button
               type="button"
               onClick={onCallSurgery}
-              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition"
+              className="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition"
             >
               <Scissors className="w-3.5 h-3.5" /> Cerrahi Ekibi Çağır
             </button>
@@ -195,7 +193,7 @@ export default function OperatingRoomScene({
             <button
               type="button"
               onClick={onToggleSurgeryPause}
-              className={`px-3 py-1.5 rounded-xl font-black text-xs flex items-center gap-1.5 border transition ${
+              className={`px-3 py-1.5 rounded font-black text-xs flex items-center gap-1.5 border-2 transition ${
                 surgeryState.paused
                   ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 hover:bg-emerald-500/30'
                   : 'bg-rose-500/20 border-rose-400/60 text-rose-200 hover:bg-rose-500/30'
@@ -214,7 +212,7 @@ export default function OperatingRoomScene({
                 return (
                   <span
                     key={ph.id}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
                       current
                         ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                         : done
@@ -231,16 +229,16 @@ export default function OperatingRoomScene({
         </div>
 
         {surgeryState?.remark && (
-          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-xl px-3 py-1">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded px-3 py-1">
             <MessageSquare className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>Cerrah: “{surgeryState.remark}”</span>
           </div>
         )}
       </div>
 
-      {/* Orta Alan: Anestezi Cihazı + Canlı 2D Hasta + Defter/Ekipman */}
+      {/* Orta Alan: Pixel Anestezi Cihazı + Canlı Pixel Hasta + Sağ Ekipman Paneli */}
       <div className="rm-arena">
-        {/* Sol: Tıklanabilir 2D Anestezi Cihazı & Yanındaki Vital Ekran */}
+        {/* Sol: Pixel-Art Anestezi Cihazı & Yanındaki Vital Ekran */}
         <div className="flex flex-col items-center gap-2">
           <button
             type="button"
@@ -248,32 +246,44 @@ export default function OperatingRoomScene({
             className="rm-prop-btn w-full max-w-[175px]"
             title="Ventilatör, körük ve sevofluran ayarlarını aç"
           >
-            <svg viewBox="0 0 140 165" className="w-32 h-auto">
-              <rect x="20" y="14" width="100" height="136" rx="12" fill="#1e293b" stroke="#475569" strokeWidth="2" />
-              <rect x="30" y="24" width="52" height="36" rx="6" fill="#020617" stroke="#38bdf8" strokeWidth="1.5" />
-              <path d="M 35 45 L 44 45 L 49 34 L 56 48 L 64 45 L 77 45" fill="none" stroke="#4ade80" strokeWidth="2" />
-              <rect x="88" y="24" width="24" height="44" rx="5" fill="#0f172a" stroke="#64748b" strokeWidth="1.2" />
+            <svg viewBox="0 0 140 164" shapeRendering="crispEdges" className="rm-pixel-svg w-32 h-auto">
+              {/* Pixel gövde */}
+              <rect x="20" y="12" width="100" height="140" fill="#334155" />
+              <rect x="24" y="16" width="92" height="132" fill="#1e293b" />
+              {/* Ekran */}
+              <rect x="28" y="20" width="56" height="40" fill="#020617" />
+              <rect x="32" y="40" width="10" height="2" fill="#4ade80" />
+              <rect x="42" y="32" width="4" height="10" fill="#4ade80" />
+              <rect x="46" y="40" width="12" height="2" fill="#4ade80" />
+              <rect x="58" y="28" width="4" height="14" fill="#4ade80" />
+              <rect x="62" y="40" width="18" height="2" fill="#4ade80" />
+              {/* Pixel Körük */}
+              <rect x="88" y="20" width="24" height="44" fill="#0f172a" />
               <rect
-                x="91"
-                y="30"
-                width="18"
-                height="32"
-                rx="3"
-                fill="#38bdf8"
-                fillOpacity="0.6"
-                className={rr > 1 ? 'rm-mini-bellows' : ''}
+                x="92"
+                y="26"
+                width="16"
+                height="34"
+                fill={etco2On ? '#38bdf8' : '#475569'}
+                className={etco2On && rr > 1 ? 'rm-mini-bellows' : ''}
                 style={{ '--breath-dur': breathDur }}
               />
-              <rect x="32" y="72" width="28" height="38" rx="6" fill="#0f172a" stroke="#eab308" strokeWidth="1.8" />
-              <circle cx="46" cy="88" r="8" fill="#1e293b" stroke="#facc15" strokeWidth="1.5" />
-              <text x="46" y="105" textAnchor="middle" fill="#fde047" fontSize="7" fontWeight="800">SEVO</text>
-              <rect x="68" y="72" width="42" height="38" rx="5" fill="#0f172a" stroke="#475569" strokeWidth="1.2" />
-              <line x1="78" y1="78" x2="78" y2="104" stroke="#4ade80" strokeWidth="2" />
-              <line x1="90" y1="78" x2="90" y2="104" stroke="#38bdf8" strokeWidth="2" />
-              <line x1="102" y1="78" x2="102" y2="104" stroke="#e2e8f0" strokeWidth="2" />
-              <rect x="28" y="118" width="84" height="22" rx="4" fill="#334155" />
-              <circle cx="36" cy="154" r="6" fill="#475569" />
-              <circle cx="104" cy="154" r="6" fill="#475569" />
+              {/* Pixel Sevo Vaporizatör */}
+              <rect x="30" y="70" width="32" height="42" fill="#0f172a" />
+              <rect x="34" y="74" width="24" height="10" fill="#eab308" />
+              <rect x="38" y="88" width="16" height="16" fill="#334155" />
+              <rect x="44" y="92" width="4" height="8" fill="#facc15" />
+              <text x="46" y="110" textAnchor="middle" fill="#fde047" fontSize="6.5" fontWeight="900">SEVO</text>
+              {/* Pixel Akışmetre */}
+              <rect x="68" y="70" width="44" height="42" fill="#0f172a" />
+              <rect x="76" y="76" width="4" height="28" fill="#4ade80" />
+              <rect x="88" y="76" width="4" height="28" fill="#38bdf8" />
+              <rect x="100" y="76" width="4" height="28" fill="#e2e8f0" />
+              {/* Çekmece & Tekerlek */}
+              <rect x="28" y="118" width="84" height="24" fill="#334155" />
+              <rect x="58" y="126" width="24" height="4" fill="#94a3b8" />
+              <rect x="32" y="152" width="12" height="8" fill="#475569" />
+              <rect x="96" y="152" width="12" height="8" fill="#475569" />
             </svg>
             <span className="rm-prop-label flex items-center gap-1">
               <Wind className="w-3.5 h-3.5 text-cyan-400" /> Anestezi Cihazı
@@ -286,13 +296,13 @@ export default function OperatingRoomScene({
           <button
             type="button"
             onClick={onOpenMonitor}
-            className="w-full max-w-[175px] px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/35 text-[11px] font-bold text-cyan-300 flex items-center justify-center gap-1.5 transition"
+            className="w-full max-w-[175px] px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border-2 border-cyan-500/40 text-[11px] font-bold text-cyan-300 flex items-center justify-center gap-1.5 transition"
           >
             <Activity className="w-3.5 h-3.5" /> Detaylı Vital Ekranı
           </button>
         </div>
 
-        {/* Merkez: Etkileşimli Canlı 2D Hasta */}
+        {/* Merkez: 16-bit Pixel-Art Hasta */}
         <PatientSvg
           caseData={caseData}
           snap={snap}
@@ -300,7 +310,8 @@ export default function OperatingRoomScene({
           preoxActive={preoxActive}
           commandResponse={commandResponse}
           sensors={sensors}
-          ivState={ivState}
+          ivArms={ivArms}
+          ivActive={ivActive}
           nibpInflating={nibpInflating}
           spo2Blocked={spo2Blocked}
           surgeryActive={Boolean(surgeryState?.active)}
@@ -309,104 +320,63 @@ export default function OperatingRoomScene({
           onHotspot={onHotspot}
         />
 
-        {/* Sağ: Tıklanabilir Anestezi Defteri & Ekipman Alanı */}
-        <div className="flex flex-col gap-2.5 w-full max-w-[170px]">
-          <button type="button" onClick={onOpenRecord} className="rm-prop-btn">
-            <ClipboardList className="w-6 h-6 text-amber-300" />
-            <span className="rm-prop-label">Anestezi Defteri</span>
-            <span className="text-[10px] text-slate-400">Kayıt & İzlem Formu</span>
-          </button>
-
-          <button type="button" onClick={onOpenDrugCart} className="rm-prop-btn">
-            <Syringe className={`w-6 h-6 ${ivState.open ? 'text-emerald-300' : 'text-amber-400'}`} />
-            <span className="rm-prop-label">İlaç Arabası / IV</span>
-            <span className="text-[10px] text-slate-400">
-              {ivState.open ? 'İnfüzyon · Sıvı · Bolus' : 'Önce IV Damar Yolu Aç'}
+        {/* Sağ: Tek Merkezli Havayolu + Defter + İlaç Arabası + Aspiratör */}
+        <div className="flex flex-col gap-2 w-full max-w-[175px]">
+          <button type="button" onClick={onOpenAirwayTray} className="rm-prop-btn !border-violet-500/50">
+            <Stethoscope className="w-6 h-6 text-violet-300" />
+            <span className="rm-prop-label">Havayolu Yönetimi</span>
+            <span className="text-[10px] text-violet-200 font-bold">
+              {airway === 'Maske / Yok' ? 'Preoksijenasyon / ETT / LMA' : `Aktif: ${airway}`}
             </span>
           </button>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={onOpenSuction} className="rm-prop-btn !p-2">
-              <BookOpen className="w-4 h-4 text-sky-300" />
-              <span className="text-[10px] font-bold text-slate-300">Aspiratör</span>
-            </button>
-            <button type="button" onClick={onOpenAirwayTray} className="rm-prop-btn !p-2">
-              <Stethoscope className="w-4 h-4 text-violet-300" />
-              <span className="text-[10px] font-bold text-slate-300">Havayolu</span>
-            </button>
-          </div>
+          <button type="button" onClick={onOpenDrugCart} className="rm-prop-btn">
+            <Syringe className={`w-6 h-6 ${anyIvOpen ? 'text-emerald-300' : 'text-amber-400'}`} />
+            <span className="rm-prop-label">İlaç Arabası / IV</span>
+            <span className="text-[10px] text-slate-400">
+              {anyIvOpen ? 'İnfüzyon · Sıvı · Bolus' : 'Önce IV Damar Yolu Aç'}
+            </span>
+          </button>
+
+          <button type="button" onClick={onOpenRecord} className="rm-prop-btn">
+            <ClipboardList className="w-5 h-5 text-amber-300" />
+            <span className="rm-prop-label">Anestezi Defteri</span>
+            <span className="text-[10px] text-slate-400">Kayıt & Özet</span>
+          </button>
+
+          <button type="button" onClick={onOpenSuction} className="rm-prop-btn !py-1.5">
+            <BookOpen className="w-4 h-4 text-sky-300" />
+            <span className="text-[10px] font-bold text-slate-300">Aspiratör Ünitesi</span>
+          </button>
         </div>
       </div>
 
-      {/* Alt Etkileşim Paneli: Havayolu, Steteskop, Uyanma Komutları & Ekstübasyon */}
-      <div className="relative z-15 border-t border-slate-800/80 pt-2.5 space-y-2">
+      {/* Alt Etkileşim Paneli: Oskültasyon & Uyanma Komut Testleri (Havayolu sağ panelde tekilleştirildi) */}
+      <div className="relative z-15 border-t-2 border-slate-800 pt-2.5 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-black uppercase tracking-wider text-cyan-400 mr-1">Etkileşim:</span>
-            <button
-              type="button"
-              onClick={onPreox}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                airway === 'Maske' && preoxActive
-                  ? 'bg-sky-500/25 border-sky-400 text-sky-200'
-                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-200'
-              }`}
-            >
-              Preoksijenasyon (Maske)
-            </button>
-            <button
-              type="button"
-              onClick={onIntubateEtt}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                airway === 'ETT'
-                  ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
-                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-200'
-              }`}
-            >
-              Laringoskopi & ETT
-            </button>
-            <button
-              type="button"
-              onClick={onInsertLma}
-              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                airway === 'LMA'
-                  ? 'bg-violet-500/25 border-violet-400 text-violet-200'
-                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-slate-200'
-              }`}
-            >
-              LMA Yerleştir
-            </button>
-            <button
-              type="button"
-              onClick={onOpenStethoscope}
-              className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border bg-sky-950/70 hover:bg-sky-900/70 border-sky-500/50 text-sky-200 flex items-center gap-1"
-            >
-              <Stethoscope className="w-3.5 h-3.5" /> Akciğerleri Dinle
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onOpenStethoscope}
+            className="px-3 py-1.5 rounded text-[11px] font-bold border-2 bg-sky-950/80 hover:bg-sky-900/80 border-sky-500/60 text-sky-200 flex items-center gap-1.5"
+          >
+            <Stethoscope className="w-3.5 h-3.5" /> Akciğerleri Dinle (Steteskop)
+          </button>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-black uppercase text-amber-300 mr-1">Uyanma Testleri:</span>
             <button
               type="button"
               onClick={onCommandEye}
-              className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-amber-200 flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded text-[11px] font-bold border bg-slate-900 hover:bg-slate-800 border-slate-700 text-amber-200 flex items-center gap-1"
             >
               <Eye className="w-3.5 h-3.5" /> Gözünü Aç
             </button>
             <button
               type="button"
               onClick={onCommandHand}
-              className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border bg-slate-900/90 hover:bg-slate-800 border-slate-700 text-amber-200 flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded text-[11px] font-bold border bg-slate-900 hover:bg-slate-800 border-slate-700 text-amber-200 flex items-center gap-1"
             >
               <Hand className="w-3.5 h-3.5" /> Elini Sık
-            </button>
-            <button
-              type="button"
-              onClick={onExtubate}
-              disabled={airway === 'Maske / Yok'}
-              className="px-2.5 py-1.5 rounded-xl text-[11px] font-black border bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-40 border-emerald-400/50 text-emerald-200"
-            >
-              Ekstübe Et
             </button>
           </div>
         </div>

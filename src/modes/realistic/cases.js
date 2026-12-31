@@ -26,7 +26,7 @@ export const REALISTIC_CASES = [
       { label: 'K⁺', value: '4.1 mEq/L' },
     ],
     initialVitals: { hr: 88, bpSys: 116, bpDia: 72, temp: 36.6 },
-    initialVent: { mode: 'VCV', rate: 12, vt: 400, inspiratoryPressure: 14, peep: 5, fio2: 50, ie: 2, fgf: 3, sevo: 1.6 },
+    initialVent: { mode: 'VCV', rate: 12, vt: 400, inspiratoryPressure: 14, peep: 5, fio2: 50, ie: 2, fgf: 3, sevo: 0 },
     airway: 'ETT',
     visualProfile: {
       skinBase: '#f4cbb4',
@@ -63,7 +63,7 @@ export const REALISTIC_CASES = [
       { label: 'K⁺', value: '4.5 mEq/L' },
     ],
     initialVitals: { hr: 76, bpSys: 148, bpDia: 88, temp: 36.5 },
-    initialVent: { mode: 'VCV', rate: 12, vt: 480, inspiratoryPressure: 17, peep: 6, fio2: 60, ie: 2.5, fgf: 3, sevo: 1.8 },
+    initialVent: { mode: 'VCV', rate: 12, vt: 480, inspiratoryPressure: 17, peep: 6, fio2: 60, ie: 2.5, fgf: 3, sevo: 0 },
     airway: 'ETT',
     visualProfile: {
       skinBase: '#e3b89d',
