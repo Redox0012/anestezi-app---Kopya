@@ -20,7 +20,7 @@ import {
 } from '../../engines/physio/index.js';
 import AnesthesiaRecordModal from './AnesthesiaRecordModal.jsx';
 import { REALISTIC_CASES } from './cases.js';
-import IvAccessModal from './IvAccessModal.jsx';
+import IvAccessModal, { INFUSION_DRUGS } from './IvAccessModal.jsx';
 import OperatingRoomScene, { SURGERY_PHASES } from './OperatingRoomScene.jsx';
 import PupilModal from './PupilModal.jsx';
 import { playAlarmTone, playPulseBeep } from './realisticAudio.js';
@@ -28,11 +28,25 @@ import StethoscopeModal from './StethoscopeModal.jsx';
 import './RealisticMode.css';
 
 const EMPTY_SENSORS = { ecg: false, spo2Side: null, nibpSide: null, bis: false, tof: false };
-const EMPTY_IV = { open: false, side: 'right', gauge: '18G' };
-const EMPTY_INFUSION = { active: false, drugId: 'propofol', label: 'Propofol', rate: 0, unit: 'mg/saat' };
-const EMPTY_FLUID = { active: false, fluidId: 'crystalloid_rl', label: 'Ringer Laktat', kind: 'crystalloid', rateMlHr: 500, totalMl: 0 };
+const EMPTY_IV_ARMS = { left: { open: false, gauge: '18G' }, right: { open: false, gauge: '18G' } };
+const EMPTY_FLUID = { active: false, fluidId: 'crystalloid_rl', label: 'Ringer Laktat', kind: 'crystalloid', rateMlHr: 500, totalMl: 0, arm: 'right' };
 const EMPTY_SURGERY = { active: false, paused: false, phaseIndex: 0, phaseSec: 0, bleedingActive: false, bleedMl: 0, remark: '' };
-const PHASE_DURATIONS = [25, 35, 55, 35, 45]; // saniye (simülasyon akışı için dengeli)
+const PHASE_DURATIONS = [25, 35, 55, 35, 45];
+
+function deviceOfAirway(airway) {
+  if (airway === 'ETT') return 'ETT';
+  if (airway === 'LMA') return 'LMA';
+  return 'none';
+}
+
+function buildVentInp(vent, airway, preoxActive) {
+  const dev = deviceOfAirway(airway);
+  const base = ventilatorInputs(vent, dev);
+  if (airway === 'Maske' && preoxActive) {
+    return { ...base, fio2: 1 };
+  }
+  return base;
+}
 
 function initRealisticSim(caseData) {
   const pt = caseData.patient;
@@ -47,9 +61,11 @@ function initRealisticSim(caseData) {
     { ...pt, tags },
     { hr: iv.hr, sbp: iv.bpSys, dbp: iv.bpDia, temp: iv.temp },
   );
-  setInputs(sim, { ...ventilatorInputs(caseData.initialVent), refPeep: caseData.initialVent.peep });
-  if (caseData.initialVent.sevo > 0) setVolatile(sim, 'sevoflurane', caseData.initialVent.sevo);
-  stepPhysio(sim, 45);
+  const dev = deviceOfAirway(caseData.airway);
+  setInputs(sim, { ...ventilatorInputs(caseData.initialVent, dev), refPeep: caseData.initialVent.peep });
+  // Sevofluran otomatik ayarlanmaz (0 başlar); kullanıcı vaporizatörden ayarlar
+  setVolatile(sim, 'sevoflurane', 0);
+  stepPhysio(sim, 30);
   drainEvents(sim);
   return sim;
 }
@@ -65,11 +81,12 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
   const [caseIndex, setCaseIndex] = useState(0);
   const caseData = REALISTIC_CASES[caseIndex];
 
-  const [vent, setVent] = useState(() => ({ ...caseData.initialVent }));
+  const [vent, setVent] = useState(() => ({ ...caseData.initialVent, sevo: 0 }));
   const [airway, setAirway] = useState(caseData.airway);
   const [sensors, setSensors] = useState(EMPTY_SENSORS);
-  const [ivState, setIvState] = useState(EMPTY_IV);
-  const [infusionState, setInfusionState] = useState(EMPTY_INFUSION);
+  const [ivArms, setIvArms] = useState(EMPTY_IV_ARMS);
+  const [activeArm, setActiveArm] = useState('right');
+  const [infusions, setInfusions] = useState([]);
   const [fluidState, setFluidState] = useState(EMPTY_FLUID);
   const [surgeryState, setSurgeryState] = useState(EMPTY_SURGERY);
   const [nibpInflating, setNibpInflating] = useState(false);
@@ -84,7 +101,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
   const [tubePlacement, setTubePlacement] = useState('normal');
   const [commandResponse, setCommandResponse] = useState(null);
   const [interactionFeedback, setInteractionFeedback] = useState('');
-  const [monitorSoundOn, setMonitorSoundOn] = useState(false);
+  const [monitorSoundOn, setMonitorSoundOn] = useState(true);
 
   const [selectedDrugId, setSelectedDrugId] = useState(ANESTHESIA_DRUG_CABINET[0]?.id || 'propofol');
   const [drugDose, setDrugDose] = useState('100');
@@ -99,6 +116,25 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
   const appendRecord = useCallback((text, type = 'info') => {
     const at = fmtTime(simRef.current?.t || 0);
     setRecords((prev) => [{ id: `${Date.now()}-${Math.random()}`, at, text, type }, ...prev].slice(0, 120));
+  }, []);
+
+  // Tüm aktif infüzyonları fizyoloji motoruna senkronize et
+  const syncInfusionsToEngine = useCallback((list, weight) => {
+    const sim = simRef.current;
+    if (!sim) return;
+    const totals = {};
+    INFUSION_DRUGS.forEach((d) => { totals[d.id] = 0; });
+    list.forEach((inf) => {
+      const meta = INFUSION_DRUGS.find((d) => d.id === inf.drugId);
+      if (meta && Number.isFinite(inf.rate) && inf.rate > 0) {
+        totals[inf.drugId] = (totals[inf.drugId] || 0) + meta.toMgPerMin(inf.rate, weight);
+      }
+    });
+    Object.entries(totals).forEach(([drugId, rateMgPerMin]) => {
+      if (rateMgPerMin > 0 || sim.drugs?.[drugId]?.inf > 0) {
+        giveDrug(sim, drugId, 0, { infusion: true, rateMgPerMin });
+      }
+    });
   }, []);
 
   const triggerNibp = useCallback(() => {
@@ -120,11 +156,12 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
   const loadCase = useCallback((idx) => {
     const next = REALISTIC_CASES[idx];
     setCaseIndex(idx);
-    setVent({ ...next.initialVent });
+    setVent({ ...next.initialVent, sevo: 0 });
     setAirway(next.airway);
     setSensors(EMPTY_SENSORS);
-    setIvState(EMPTY_IV);
-    setInfusionState(EMPTY_INFUSION);
+    setIvArms(EMPTY_IV_ARMS);
+    setActiveArm('right');
+    setInfusions([]);
     setFluidState(EMPTY_FLUID);
     setSurgeryState(EMPTY_SURGERY);
     setPreoxActive(false);
@@ -152,18 +189,16 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     const id = setInterval(() => {
       const sim = simRef.current;
       if (!sim) return;
-      const airwayActive = airway !== 'Maske / Yok';
-
-      // Cerrahi kanama hızı (Eksplorasyon aşamasında orta düzey kanama; durdurulunca 0)
+      const airwayActive = airway === 'ETT' || airway === 'LMA';
       const activeBleedMlMin = surgeryState.active && !surgeryState.paused && surgeryState.bleedingActive ? 95 : 0;
 
       setInputs(sim, {
-        ...ventilatorInputs(vent),
-        device: airway === 'Maske' ? 'mask' : airwayActive ? 'ett' : 'none',
+        ...buildVentInp(vent, airway, preoxActive),
         bleedMlMin: activeBleedMlMin,
       });
 
-      if (ivState.open && fluidState.active && fluidState.rateMlHr > 0) {
+      const anyIvOpen = ivArms.left.open || ivArms.right.open;
+      if (anyIvOpen && fluidState.active && fluidState.rateMlHr > 0) {
         const mlStep = (fluidState.rateMlHr / 3600) * speed;
         if (fluidState.kind === 'dextrose') {
           giveFluid(sim, mlStep, 'crystalloid');
@@ -180,7 +215,6 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
       const nextSnap = snapshot(sim);
       setSnap(nextSnap);
 
-      // Periyodik vital kaydı (her 30 sn)
       if (sim.t - lastVitalAtRef.current >= 30) {
         lastVitalAtRef.current = sim.t;
         setVitalLogs((prev) => [
@@ -197,7 +231,6 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         ].slice(0, 60));
       }
 
-      // Cerrahi aşama ilerlemesi ve dinamik cerrah replikleri
       if (surgeryState.active && !surgeryState.paused) {
         setSurgeryState((prev) => {
           if (!prev.active || prev.paused) return prev;
@@ -226,13 +259,10 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
               bleeding = false;
               remark = '10 dakikaya kapatıyoruz, uyanmaya hazırlanabilirsiniz.';
             }
-          } else {
-            // Duruma göre cerrah repliği
-            if (nextSnap.tof?.block < 0.55 && (nextPhase === 1 || nextPhase === 2)) {
-              remark = 'Hasta ıkınıyor, gevşetici lazım!';
-            } else if (bleeding && nextSnap.map < 60) {
-              remark = 'Burası çok kanıyor, tansiyonu kontrol edin!';
-            }
+          } else if (nextSnap.tof?.block < 0.55 && (nextPhase === 1 || nextPhase === 2)) {
+            remark = 'Hasta ıkınıyor, gevşetici lazım!';
+          } else if (bleeding && nextSnap.map < 60) {
+            remark = 'Burası çok kanıyor, tansiyonu kontrol edin!';
           }
 
           return {
@@ -253,7 +283,9 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     speed,
     vent,
     airway,
-    ivState.open,
+    preoxActive,
+    ivArms.left.open,
+    ivArms.right.open,
     fluidState.active,
     fluidState.rateMlHr,
     fluidState.kind,
@@ -266,6 +298,43 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     sensors.bis,
     appendRecord,
   ]);
+
+  const spo2Blocked = Boolean(nibpInflating && sensors.spo2Side && sensors.nibpSide && sensors.spo2Side === sensors.nibpSide);
+
+  // Web Audio nabız bip sesi (varsayılan açık; SpO2 düştükçe pitch kalınlaşır)
+  const latestAudioRef = useRef({ hr: 75, spo2: 98 });
+  useEffect(() => {
+    latestAudioRef.current = { hr: snap?.hr ?? 75, spo2: snap?.spo2 ?? 98 };
+  }, [snap?.hr, snap?.spo2]);
+
+  useEffect(() => {
+    if (!monitorSoundOn || audioMuted || !isActive || paused || (!sensors.ecg && !sensors.spo2Side)) return undefined;
+    let timer;
+    let stopped = false;
+    const tick = () => {
+      if (stopped) return;
+      const { hr, spo2 } = latestAudioRef.current;
+      playPulseBeep(spo2);
+      const ms = 60000 / Math.max(30, Math.min(200, hr || 75));
+      timer = setTimeout(tick, ms);
+    };
+    tick();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [monitorSoundOn, audioMuted, isActive, paused, sensors.ecg, sensors.spo2Side]);
+
+  useEffect(() => {
+    if (!monitorSoundOn || audioMuted || !isActive || paused) return undefined;
+    const id = setInterval(() => {
+      const s = snap;
+      if (!s) return;
+      const airwayActive = airway === 'ETT' || airway === 'LMA';
+      const crit = (sensors.spo2Side && s.spo2 < 88) || (sensors.nibpSide && s.map < 55) || (airwayActive && s.rr < 2);
+      const warn = (sensors.spo2Side && s.spo2 < 92) || (airwayActive && s.etco2 > 55);
+      if (crit) playAlarmTone('critical');
+      else if (warn) playAlarmTone('warn');
+    }, 3500);
+    return () => clearInterval(id);
+  }, [monitorSoundOn, audioMuted, isActive, paused, sensors.spo2Side, sensors.nibpSide, airway, snap]);
 
   const handleCallSurgery = () => {
     const isReady = snap.bis < 62 || snap.mac >= 0.6 || snap.sedation > 0.5;
@@ -332,48 +401,67 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         return { ...prev, tof: next };
       });
     } else if (kind === 'iv') {
-      if (!ivState.open && side) setIvState((prev) => ({ ...prev, side }));
+      if (side) setActiveArm(side);
       setModal('drugs');
     } else if (kind === 'pupil') {
       setModal('pupil');
     }
-  }, [ivState.open, appendRecord]);
+  }, [appendRecord]);
 
   const handleOpenIv = (side, gauge) => {
-    setIvState({ open: true, side, gauge });
+    setIvArms((prev) => ({ ...prev, [side]: { open: true, gauge } }));
+    setActiveArm(side);
     appendRecord(`Periferik IV damar yolu açıldı (${side === 'left' ? 'Sol' : 'Sağ'} önkol, ${gauge}).`, 'info');
   };
 
-  const handleCloseIv = () => {
-    if (infusionState.active && simRef.current) {
-      giveDrug(simRef.current, infusionState.drugId, 0, { infusion: true, rateMgPerMin: 0 });
+  const handleCloseIv = (side) => {
+    const remainingInf = infusions.filter((inf) => inf.arm !== side);
+    setInfusions(remainingInf);
+    syncInfusionsToEngine(remainingInf, caseData.patient.weight);
+    if (fluidState.active && fluidState.arm === side) {
+      setFluidState((prev) => ({ ...prev, active: false }));
     }
-    setInfusionState(EMPTY_INFUSION);
-    setFluidState((prev) => ({ ...prev, active: false }));
-    setIvState(EMPTY_IV);
-    appendRecord('Periferik IV damar yolu sonlandırıldı.', 'warn');
+    setIvArms((prev) => ({ ...prev, [side]: { open: false, gauge: prev[side].gauge } }));
+    appendRecord(`${side === 'left' ? 'Sol' : 'Sağ'} önkol IV damar yolu çıkarıldı.`, 'warn');
   };
 
-  const handleStartInfusion = (meta, rate) => {
-    if (!simRef.current || !Number.isFinite(rate) || rate <= 0) return;
-    if (infusionState.active && infusionState.drugId !== meta.id) {
-      giveDrug(simRef.current, infusionState.drugId, 0, { infusion: true, rateMgPerMin: 0 });
-    }
-    const rateMgPerMin = meta.toMgPerMin(rate, caseData.patient.weight);
-    giveDrug(simRef.current, meta.id, 0, { infusion: true, rateMgPerMin });
-    setInfusionState({ active: true, drugId: meta.id, label: meta.label, rate, unit: meta.unit });
-    appendRecord(`İnfüzyon pompası: ${meta.label} ${rate} ${meta.unit} başlatıldı/güncellendi.`, 'drug');
+  const handleAddInfusion = (meta, rate, arm) => {
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    const nextList = [
+      ...infusions,
+      {
+        id: `${meta.id}-${Date.now()}-${Math.random()}`,
+        drugId: meta.id,
+        label: meta.label,
+        rate,
+        unit: meta.unit,
+        min: meta.min,
+        max: meta.max,
+        step: meta.step,
+        arm,
+      },
+    ];
+    setInfusions(nextList);
+    syncInfusionsToEngine(nextList, caseData.patient.weight);
+    appendRecord(`İnfüzyon eklendi (${arm === 'left' ? 'Sol' : 'Sağ'} Kol): ${meta.label} ${rate} ${meta.unit}.`, 'drug');
   };
 
-  const handleStopInfusion = () => {
-    if (simRef.current && infusionState.drugId) {
-      giveDrug(simRef.current, infusionState.drugId, 0, { infusion: true, rateMgPerMin: 0 });
-    }
-    appendRecord(`İnfüzyon durduruldu: ${infusionState.label}`, 'info');
-    setInfusionState(EMPTY_INFUSION);
+  const handleUpdateInfusionRate = (id, newRate) => {
+    if (!Number.isFinite(newRate) || newRate < 0) return;
+    const nextList = infusions.map((inf) => (inf.id === id ? { ...inf, rate: newRate } : inf));
+    setInfusions(nextList);
+    syncInfusionsToEngine(nextList, caseData.patient.weight);
   };
 
-  const handleStartFluid = (fluidMeta, rateMlHr) => {
+  const handleStopInfusion = (id) => {
+    const target = infusions.find((inf) => inf.id === id);
+    const nextList = infusions.filter((inf) => inf.id !== id);
+    setInfusions(nextList);
+    syncInfusionsToEngine(nextList, caseData.patient.weight);
+    if (target) appendRecord(`İnfüzyon durduruldu: ${target.label} (${target.arm === 'left' ? 'Sol' : 'Sağ'} Kol)`, 'info');
+  };
+
+  const handleStartFluid = (fluidMeta, rateMlHr, arm) => {
     if (!Number.isFinite(rateMlHr) || rateMlHr <= 0) return;
     setFluidState((prev) => ({
       ...prev,
@@ -382,8 +470,9 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
       label: fluidMeta.label,
       kind: fluidMeta.kind,
       rateMlHr,
+      arm,
     }));
-    appendRecord(`IV Sıvı: ${fluidMeta.label} (${rateMlHr} mL/saat) açıldı.`, 'drug');
+    appendRecord(`IV Sıvı (${arm === 'left' ? 'Sol' : 'Sağ'} Kol): ${fluidMeta.label} (${rateMlHr} mL/saat).`, 'drug');
   };
 
   const handleStopFluid = () => {
@@ -400,7 +489,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
           setVolatile(sim, 'sevoflurane', Number(value) || 0);
           appendRecord(`Sevofluran vaporizatör: %${Number(value).toFixed(1)}`, 'info');
         } else if (field !== 'o2Flush') {
-          setInputs(sim, ventilatorInputs(next));
+          setInputs(sim, buildVentInp(next, airway, preoxActive));
         } else {
           setInputs(sim, { o2Flush: Boolean(value), fio2: next.fio2 / 100 });
         }
@@ -408,7 +497,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
       }
       return next;
     });
-  }, [appendRecord]);
+  }, [airway, preoxActive, appendRecord]);
 
   const handleRecruit = useCallback((sec = 30) => {
     const sim = simRef.current;
@@ -428,10 +517,10 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     setDrugUnit(selectedDrug.defaultUnit || 'mg');
   }, [selectedDrug]);
 
-  const handleGiveBolus = (e) => {
+  const handleGiveBolus = (e, arm) => {
     e.preventDefault();
     const sim = simRef.current;
-    if (!sim || !selectedDrug || !ivState.open) return;
+    if (!sim || !selectedDrug || !ivArms[arm]?.open) return;
     const dose = Number(drugDose);
     if (!Number.isFinite(dose) || dose <= 0) return;
 
@@ -443,58 +532,16 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
       giveDrug(sim, selectedDrug.id, mg);
     }
     setSnap(snapshot(sim));
-    appendRecord(`Bolus IV: ${selectedDrug.name} ${dose} ${drugUnit}`, 'drug');
+    appendRecord(`Bolus IV (${arm === 'left' ? 'Sol' : 'Sağ'} Kol): ${selectedDrug.name} ${dose} ${drugUnit}`, 'drug');
   };
 
-  const ventPreview = useMemo(() => {
-    if (!simRef.current) return null;
-    return previewVentilation(simRef.current, ventilatorInputs(vent));
-  }, [vent, snap]);
-
-  const spo2Blocked = Boolean(nibpInflating && sensors.spo2Side && sensors.nibpSide && sensors.spo2Side === sensors.nibpSide);
-
-  // Web Audio nabız bip sesi (SpO2 düştükçe pitch kalınlaşır)
-  const latestAudioRef = useRef({ hr: 75, spo2: 98 });
-  useEffect(() => {
-    latestAudioRef.current = { hr: snap?.hr ?? 75, spo2: snap?.spo2 ?? 98 };
-  }, [snap?.hr, snap?.spo2]);
-
-  useEffect(() => {
-    if (!monitorSoundOn || !isActive || paused || (!sensors.ecg && !sensors.spo2Side)) return undefined;
-    let timer;
-    let stopped = false;
-    const tick = () => {
-      if (stopped) return;
-      const { hr, spo2 } = latestAudioRef.current;
-      playPulseBeep(spo2);
-      const ms = 60000 / Math.max(30, Math.min(200, hr || 75));
-      timer = setTimeout(tick, ms);
-    };
-    tick();
-    return () => { stopped = true; clearTimeout(timer); };
-  }, [monitorSoundOn, isActive, paused, sensors.ecg, sensors.spo2Side]);
-
-  // Kritik değerlerde ayırt edici alarm sesi
-  useEffect(() => {
-    if (!monitorSoundOn || !isActive || paused) return undefined;
-    const id = setInterval(() => {
-      const s = snap;
-      if (!s) return;
-      const crit = (sensors.spo2Side && s.spo2 < 88) || (sensors.nibpSide && s.map < 55) || (airway !== 'Maske / Yok' && s.rr < 2);
-      const warn = (sensors.spo2Side && s.spo2 < 92) || (airway !== 'Maske / Yok' && s.etco2 > 55);
-      if (crit) playAlarmTone('critical');
-      else if (warn) playAlarmTone('warn');
-    }, 3500);
-    return () => clearInterval(id);
-  }, [monitorSoundOn, isActive, paused, sensors.spo2Side, sensors.nibpSide, airway, snap]);
-
-  // Alt Etkileşim Paneli Aksiyonları (Havayolu, Steteskop, Uyanma & Ekstübasyon)
+  // Havayolu Yönetimi (Tek merkez: sağdaki Havayolu Yönetimi modalı)
   const handlePreox = () => {
     setAirway('Maske');
     setPreoxActive(true);
     setVent((prev) => ({ ...prev, fio2: 100 }));
     if (simRef.current) {
-      setInputs(simRef.current, { device: 'mask', fio2: 1, laryngospasm: 0 });
+      setInputs(simRef.current, { ...ventilatorInputs({ ...vent, fio2: 100 }, 'none'), fio2: 1, laryngospasm: 0 });
       setSnap(snapshot(simRef.current));
     }
     setInteractionFeedback('Yüz maskesi ile %100 O₂ preoksijenasyon başlatıldı.');
@@ -523,12 +570,12 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     const malpos = Math.random() < 0.15 ? 'right_mainstem' : 'normal';
     setTubePlacement(malpos);
     if (sim) {
-      setInputs(sim, { device: 'ett', laryngospasm: 0 });
+      setInputs(sim, { ...ventilatorInputs(vent, 'ETT'), laryngospasm: 0 });
       setSnap(snapshot(sim));
     }
     const msg = malpos === 'right_mainstem'
       ? 'ETT yerleştirildi — tüp biraz derinde olabilir! Steteskopla sol akciğeri dinleyin.'
-      : 'Endotrakeal tüp (ETT) yerleştirildi; kapnografi (EtCO₂) ve ventilatör senkronize.';
+      : 'Endotrakeal tüp (ETT) yerleştirildi; ventilasyon ve kapnografi aktif.';
     setInteractionFeedback(msg);
     appendRecord('Endotrakeal entübasyon (ETT) uygulandı.', 'info');
   };
@@ -548,7 +595,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     setAirway('LMA');
     setTubePlacement('normal');
     if (sim) {
-      setInputs(sim, { device: 'ett', laryngospasm: 0 });
+      setInputs(sim, { ...ventilatorInputs(vent, 'LMA'), laryngospasm: 0 });
       setSnap(snapshot(sim));
     }
     setInteractionFeedback('LMA yerleştirildi ve ventilasyon sağlandı.');
@@ -603,7 +650,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
 
     if (!macOk || !bisOk || !tofOk || !rrOk || !spo2Ok) {
       if (simRef.current) {
-        setInputs(simRef.current, { device: 'none', laryngospasm: 0.45 });
+        setInputs(simRef.current, { ...ventilatorInputs({ ...vent, mode: 'SPONT' }, 'none'), laryngospasm: 0.45 });
         setSnap(snapshot(simRef.current));
       }
       const missing = [
@@ -620,12 +667,17 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     }
 
     if (simRef.current) {
-      setInputs(simRef.current, { device: 'none', laryngospasm: 0 });
+      setInputs(simRef.current, { ...ventilatorInputs({ ...vent, mode: 'SPONT' }, 'none'), laryngospasm: 0 });
       setSnap(snapshot(simRef.current));
     }
     setInteractionFeedback('Ekstübasyon kriterleri tam: Hasta sorunsuz ekstübe edildi.');
     appendRecord('Başarılı ekstübasyon (spontan solunum ve TOF yeterli).', 'drug');
   };
+
+  const ventPreview = useMemo(() => {
+    if (!simRef.current) return null;
+    return previewVentilation(simRef.current, buildVentInp(vent, airway, preoxActive));
+  }, [vent, airway, preoxActive, snap]);
 
   const summaryStats = useMemo(() => ({
     durationText: fmtTime(snap?.t || 0),
@@ -634,17 +686,17 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
     bloodLossMl: Math.round(surgeryState.bleedMl || 0),
     checks: [
       { label: 'Temel Monitörizasyon (EKG + SpO₂ + NIBP)', ok: Boolean(sensors.ecg && sensors.spo2Side && sensors.nibpSide) },
-      { label: 'Periferik IV Damar Yolu', ok: ivState.open },
-      { label: 'Havayolu Güvencesi (ETT / Maske)', ok: airway !== 'Maske / Yok' },
+      { label: 'Periferik IV Damar Yolu', ok: ivArms.left.open || ivArms.right.open },
+      { label: 'Havayolu Güvencesi (ETT / LMA)', ok: airway === 'ETT' || airway === 'LMA' },
       { label: 'Cerrahi Ekip Başlangıcı', ok: surgeryState.active },
       { label: 'Hemodinamik Stabilite (OAB ≥ 65 mmHg)', ok: (snap?.map ?? 0) >= 65 },
     ],
-  }), [snap?.t, snap?.map, surgeryState.active, surgeryState.phaseIndex, surgeryState.bleedMl, fluidState.totalMl, sensors.ecg, sensors.spo2Side, sensors.nibpSide, ivState.open, airway]);
+  }), [snap?.t, snap?.map, surgeryState.active, surgeryState.phaseIndex, surgeryState.bleedMl, fluidState.totalMl, sensors.ecg, sensors.spo2Side, sensors.nibpSide, ivArms.left.open, ivArms.right.open, airway]);
 
   return (
     <div className="rm-shell">
       {/* Üst Vaka & Simülasyon Kontrol Çubuğu */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/85 border border-slate-800 rounded-2xl px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border-2 border-slate-800 rounded px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-black uppercase tracking-wider text-cyan-400 px-2">Gerçekçi Mod</span>
           {REALISTIC_CASES.map((c, i) => (
@@ -652,7 +704,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
               key={c.id}
               type="button"
               onClick={() => loadCase(i)}
-              className={`px-3 py-1 rounded-xl text-xs font-bold border transition ${
+              className={`px-3 py-1 rounded text-xs font-bold border transition ${
                 i === caseIndex
                   ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
                   : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -667,7 +719,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+            className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
           >
             {paused ? <Play className="w-3.5 h-3.5 text-emerald-400" /> : <Pause className="w-3.5 h-3.5 text-amber-400" />}
             {paused ? 'Devam' : 'Duraklat'}
@@ -677,7 +729,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
               key={sp}
               type="button"
               onClick={() => setSpeed(sp)}
-              className={`px-2 py-1 rounded-lg text-xs font-black border ${
+              className={`px-2 py-1 rounded text-xs font-black border ${
                 speed === sp ? 'bg-teal-500/20 border-teal-400/50 text-teal-300' : 'bg-slate-950 border-slate-800 text-slate-400'
               }`}
             >
@@ -687,14 +739,14 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
           <button
             type="button"
             onClick={() => loadCase(caseIndex)}
-            className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 flex items-center gap-1"
+            className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 flex items-center gap-1"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Sıfırla
           </button>
         </div>
       </div>
 
-      {/* Ana 2D Ameliyathane Sahnesi */}
+      {/* Ana 16-bit Pixel-Art Ameliyathane Sahnesi */}
       <OperatingRoomScene
         caseData={caseData}
         snap={snap}
@@ -703,22 +755,19 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         preoxActive={preoxActive}
         commandResponse={commandResponse}
         interactionFeedback={interactionFeedback}
-        monitorSoundOn={monitorSoundOn}
+        monitorSoundOn={monitorSoundOn && !audioMuted}
         onToggleMonitorSound={() => setMonitorSoundOn((s) => !s)}
         sensors={sensors}
-        ivState={{ ...ivState, infusionActive: infusionState.active, fluidActive: fluidState.active }}
+        ivArms={ivArms}
+        ivActive={infusions.length > 0 || fluidState.active}
         nibpInflating={nibpInflating}
         spo2Blocked={spo2Blocked}
         surgeryState={surgeryState}
         onCallSurgery={handleCallSurgery}
         onToggleSurgeryPause={handleToggleSurgeryPause}
-        onPreox={handlePreox}
-        onIntubateEtt={handleIntubateEtt}
-        onInsertLma={handleInsertLma}
         onOpenStethoscope={() => setModal('stethoscope')}
         onCommandEye={handleCommandEye}
         onCommandHand={handleCommandHand}
-        onExtubate={handleExtubate}
         onTriggerNibp={triggerNibp}
         onHotspot={handleHotspot}
         onOpenHistory={() => setModal('history')}
@@ -739,10 +788,10 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
                 <h2 className="text-base font-black text-slate-100">{caseData.title}</h2>
                 <p className="text-xs text-slate-400">{caseData.patient.age} · {caseData.patient.sex} · {caseData.patient.weight} kg · {caseData.patient.height} cm · {caseData.patient.asa}</p>
               </div>
-              <button type="button" onClick={() => setModal(null)} className="p-1.5 rounded-lg bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setModal(null)} className="p-1.5 rounded bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
             </div>
             <div className="mt-4 space-y-3 text-xs">
-              <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-1.5">
+              <div className="bg-slate-950/80 border border-slate-800 rounded p-3 space-y-1.5">
                 <p><strong className="text-cyan-300">Alerji:</strong> {caseData.patient.allergy}</p>
                 <p><strong className="text-cyan-300">Öykü:</strong> {caseData.patient.history}</p>
                 <p><strong className="text-cyan-300">İlaçlar:</strong> {caseData.patient.medications}</p>
@@ -753,7 +802,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
                 <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Başlangıç Kan Gazı</h3>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                   {caseData.bloodGas.map((b) => (
-                    <div key={b.label} className="bg-slate-950 border border-slate-800 rounded-xl p-2 text-center">
+                    <div key={b.label} className="bg-slate-950 border border-slate-800 rounded p-2 text-center">
                       <span className="text-[10px] text-slate-400 block">{b.label}</span>
                       <strong className="text-xs text-slate-100">{b.value}</strong>
                     </div>
@@ -765,33 +814,41 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         </div>
       )}
 
-      {/* Modal 2: Mevcut Büyük Vital Monitör (IdameMonitor) */}
+      {/* Modal 2: Mevcut Büyük Vital Monitör (IdameMonitor — vitals & limits ile tam uyumlu) */}
       {modal === 'monitor' && (
         <div className="rm-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setModal(null)}>
           <div className="rm-modal-card !max-w-5xl">
             <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-800">
               <span className="text-xs font-black uppercase tracking-wider text-cyan-300">Detaylı Hasta Başı Monitörü</span>
-              <button type="button" onClick={() => setModal(null)} className="p-1.5 rounded-lg bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setModal(null)} className="p-1.5 rounded bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
             </div>
             <IdameMonitor
-              hr={Math.round(snap.hr)}
-              spo2={Math.round(snap.spo2)}
-              sys={Math.round(snap.sbp)}
-              dia={Math.round(snap.dbp)}
-              etco2={Math.round(snap.etco2)}
-              temp={Number(snap.temp.toFixed(1))}
-              rr={Math.round(snap.rr)}
-              bis={sensors.bis ? Math.round(snap.bis) : null}
-              tof={sensors.tof ? Math.round((1 - (snap.tof?.block ?? 0)) * 100) : null}
-              mac={Number(snap.mac ?? 0)}
+              vitals={{
+                hr: snap.hr,
+                spo2: snap.spo2,
+                systolic: snap.sbp,
+                diastolic: snap.dbp,
+                etco2: snap.etco2,
+                temp: snap.temp,
+              }}
+              rr={snap.rr}
+              limits={{ hr: [50, 120], sys: [90, 160], spo2: [90, 100], etco2: [30, 48] }}
               sensors={{
                 ecg: sensors.ecg,
                 spo2: Boolean(sensors.spo2Side) && !spo2Blocked,
                 nibp: Boolean(sensors.nibpSide),
-                etco2: airway !== 'Maske / Yok',
-                temp: true,
               }}
-              soundEnabled={!audioMuted && isActive && sensors.ecg}
+              etco2Active={airway === 'ETT' || airway === 'LMA'}
+              synchronized
+              soundEnabled={monitorSoundOn && !audioMuted && isActive}
+              setSoundEnabled={setMonitorSoundOn}
+              ppeak={snap.ppeak}
+              extras={{
+                bis: sensors.bis ? Math.round(snap.bis) : '--',
+                tof: sensors.tof ? `${Math.round((1 - (snap.tof?.block ?? 0)) * 100)}%` : '--',
+                mac: Number(snap.mac ?? 0).toFixed(2),
+              }}
+              onOpenVentilatorSettings={() => setModal('vent')}
             />
           </div>
         </div>
@@ -801,15 +858,16 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
       {modal === 'vent' && (
         <Ventilator
           modal
-          active={airway !== 'Maske / Yok'}
+          active={airway === 'ETT' || airway === 'LMA'}
           title="Anestezi Cihazı · Ventilatör & Vaporizatör"
           settings={vent}
           onSettingChange={handleVentChange}
           onResetSettings={() => {
-            setVent({ ...caseData.initialVent });
+            const resetVent = { ...caseData.initialVent, sevo: 0 };
+            setVent(resetVent);
             if (simRef.current) {
-              setInputs(simRef.current, ventilatorInputs(caseData.initialVent));
-              setVolatile(simRef.current, 'sevoflurane', caseData.initialVent.sevo || 0);
+              setInputs(simRef.current, buildVentInp(resetVent, airway, preoxActive));
+              setVolatile(simRef.current, 'sevoflurane', 0);
               setSnap(snapshot(simRef.current));
             }
           }}
@@ -833,7 +891,7 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         />
       )}
 
-      {/* Modal 4: Etkileşimli Anestezi Defteri / Kayıt Formu */}
+      {/* Modal 4: Etkileşimli Anestezi Defteri */}
       {modal === 'record' && (
         <AnesthesiaRecordModal
           caseData={caseData}
@@ -845,12 +903,14 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         />
       )}
 
-      {/* Modal 5: 3 İşlevli & Eşzamanlı Periferik Damar Yolu + İlaç Arabası */}
+      {/* Modal 5: Çoklu İnfüzyon + Kol Seçimli IV & İlaç Arabası */}
       {modal === 'drugs' && (
         <IvAccessModal
-          ivState={ivState}
+          ivArms={ivArms}
+          activeArm={activeArm}
+          setActiveArm={setActiveArm}
           patientWeight={caseData.patient.weight}
-          infusionState={infusionState}
+          infusions={infusions}
           fluidState={fluidState}
           doseInfo={doseInfo}
           selectedDrugId={selectedDrugId}
@@ -862,7 +922,8 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
           selectedDrug={selectedDrug}
           onOpenIv={handleOpenIv}
           onCloseIv={handleCloseIv}
-          onStartInfusion={handleStartInfusion}
+          onAddInfusion={handleAddInfusion}
+          onUpdateInfusionRate={handleUpdateInfusionRate}
           onStopInfusion={handleStopInfusion}
           onStartFluid={handleStartFluid}
           onStopFluid={handleStopFluid}
@@ -871,12 +932,12 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         />
       )}
 
-      {/* Modal 6: Pupilla & Işık Refleksi (Fener) */}
+      {/* Modal 6: Pupilla & Işık Refleksi */}
       {modal === 'pupil' && (
         <PupilModal snap={snap} onClose={() => setModal(null)} />
       )}
 
-      {/* Modal 6b: Steteskop ile Oskültasyon (Zoom-In) */}
+      {/* Modal 6b: Steteskop ile Oskültasyon */}
       {modal === 'stethoscope' && (
         <StethoscopeModal
           snap={snap}
@@ -887,15 +948,15 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
         />
       )}
 
-      {/* Modal 7: Aspiratör & Havayolu Malzemeleri */}
+      {/* Modal 7: Aspiratör & Tek Merkezli Havayolu Yönetimi */}
       {(modal === 'suction' || modal === 'airway') && (
         <div className="rm-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setModal(null)}>
           <div className="rm-modal-card !max-w-md">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800">
               <h2 className="text-sm font-black text-slate-100">
-                {modal === 'suction' ? 'Aspiratör Ünitesi' : 'Havayolu Malzemeleri'}
+                {modal === 'suction' ? 'Aspiratör Ünitesi' : 'Havayolu Yönetimi'}
               </h2>
-              <button type="button" onClick={() => setModal(null)} className="p-1.5 rounded-lg bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setModal(null)} className="p-1.5 rounded bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
             </div>
             {modal === 'suction' ? (
               <div className="mt-4 space-y-3 text-xs text-slate-300">
@@ -909,25 +970,44 @@ export default function RealisticPage({ isActive = true, audioMuted = false, dos
                     setTimeout(() => setSuctionActive(false), 2000);
                     setModal(null);
                   }}
-                  className="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black"
+                  className="w-full py-2.5 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-black"
                 >
                   Aspirasyon Uygula
                 </button>
               </div>
             ) : (
               <div className="mt-4 space-y-2 text-xs">
-                {['ETT', 'Maske', 'Maske / Yok'].map((opt) => (
+                <p className="text-slate-400 mb-2">Mevcut Havayolu: <strong className="text-cyan-300">{airway}</strong></p>
+                <button
+                  type="button"
+                  onClick={() => { handlePreox(); setModal(null); }}
+                  className={`w-full py-2.5 px-3 rounded border text-left font-bold ${airway === 'Maske' ? 'bg-sky-500/20 border-sky-400 text-sky-200' : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-sky-500/50'}`}
+                >
+                  Preoksijenasyon (Yüz Maskesi · %100 O₂)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { handleIntubateEtt(); setModal(null); }}
+                  className={`w-full py-2.5 px-3 rounded border text-left font-bold ${airway === 'ETT' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-cyan-500/50'}`}
+                >
+                  Laringoskopi & Endotrakeal Entübasyon (ETT)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { handleInsertLma(); setModal(null); }}
+                  className={`w-full py-2.5 px-3 rounded border text-left font-bold ${airway === 'LMA' ? 'bg-violet-500/20 border-violet-400 text-violet-200' : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-violet-500/50'}`}
+                >
+                  LMA (Laringeal Maske) Yerleştir
+                </button>
+                {airway !== 'Maske / Yok' && (
                   <button
-                    key={opt}
                     type="button"
-                    onClick={() => { setAirway(opt); appendRecord(`Havayolu aracı değiştirildi: ${opt}`, 'info'); setModal(null); }}
-                    className={`w-full py-2.5 px-3 rounded-xl border text-left font-bold ${
-                      airway === opt ? 'bg-violet-500/20 border-violet-400 text-violet-200' : 'bg-slate-950 border-slate-800 text-slate-300'
-                    }`}
+                    onClick={() => { handleExtubate(); setModal(null); }}
+                    className="w-full py-2.5 px-3 rounded border border-emerald-500/50 bg-emerald-500/15 text-emerald-200 text-left font-black hover:bg-emerald-500/25"
                   >
-                    {opt === 'ETT' ? 'Endotrakeal Tüp (ETT)' : opt === 'Maske' ? 'Yüz Maskesi (Pozitif Basınç)' : 'Havayolu Yok (Spontan Oda/Maske)'}
+                    Ekstübe Et (Havayolunu Çıkar)
                   </button>
-                ))}
+                )}
               </div>
             )}
           </div>
