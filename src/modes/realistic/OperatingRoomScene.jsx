@@ -1,5 +1,12 @@
-import { Activity, AlertTriangle, BookOpen, ClipboardList, Eye, Hand, Maximize2, MessageSquare, PauseCircle, PlayCircle, Scissors, Stethoscope, Syringe, Volume2, VolumeX, Wind } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Eye, Hand, Maximize2, MessageSquare, PauseCircle, PlayCircle, Scissors, Stethoscope, Volume2, VolumeX, Wind } from 'lucide-react';
 import PatientSvg from './PatientSvg.jsx';
+import {
+  PixelAirwayCartIcon,
+  PixelDrugCartIcon,
+  PixelRecordBookIcon,
+  PixelSuctionUnitIcon,
+  PixelVitalMonitorIcon,
+} from './PixelProps.jsx';
 
 export const SURGERY_PHASES = [
   { id: 'prep', label: 'Hazırlık' },
@@ -16,12 +23,16 @@ export default function OperatingRoomScene({
   airway,
   preoxActive,
   commandResponse,
+  bolusFlash,
+  drugToast,
   interactionFeedback,
   monitorSoundOn,
   onToggleMonitorSound,
   sensors,
   ivArms,
   ivActive,
+  infusionCount = 0,
+  suctionActive = false,
   nibpInflating,
   spo2Blocked,
   surgeryState,
@@ -189,6 +200,10 @@ export default function OperatingRoomScene({
             >
               <Scissors className="w-3.5 h-3.5" /> Cerrahi Ekibi Çağır
             </button>
+          ) : surgeryState.completed ? (
+            <span className="px-3 py-1.5 rounded bg-emerald-500/20 border-2 border-emerald-400 text-emerald-200 font-black text-xs flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" /> Ameliyat Tamamlandı (Uyandırma Fazı)
+            </span>
           ) : (
             <button
               type="button"
@@ -207,8 +222,8 @@ export default function OperatingRoomScene({
           {surgeryState?.active && (
             <div className="flex items-center gap-1 flex-wrap">
               {SURGERY_PHASES.map((ph, idx) => {
-                const done = idx < surgeryState.phaseIndex;
-                const current = idx === surgeryState.phaseIndex;
+                const done = surgeryState.completed || idx < surgeryState.phaseIndex;
+                const current = !surgeryState.completed && idx === surgeryState.phaseIndex;
                 return (
                   <span
                     key={ph.id}
@@ -296,56 +311,70 @@ export default function OperatingRoomScene({
           <button
             type="button"
             onClick={onOpenMonitor}
-            className="w-full max-w-[175px] px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border-2 border-cyan-500/40 text-[11px] font-bold text-cyan-300 flex items-center justify-center gap-1.5 transition"
+            className="rm-prop-btn w-full max-w-[175px]"
+            title="Acil / İdame tarzı tam vital monitörü aç"
           >
-            <Activity className="w-3.5 h-3.5" /> Detaylı Vital Ekranı
+            <PixelVitalMonitorIcon alarm={alarm} hrOn={ecgOn} spo2On={spo2On} />
+            <span className="rm-prop-label flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5 text-emerald-400" /> Vital Monitör
+            </span>
+            <span className="text-[10px] text-slate-400">Tam Ekran Monitör →</span>
           </button>
         </div>
 
         {/* Merkez: 16-bit Pixel-Art Hasta */}
-        <PatientSvg
-          caseData={caseData}
-          snap={snap}
-          airway={airway}
-          preoxActive={preoxActive}
-          commandResponse={commandResponse}
-          sensors={sensors}
-          ivArms={ivArms}
-          ivActive={ivActive}
-          nibpInflating={nibpInflating}
-          spo2Blocked={spo2Blocked}
-          surgeryActive={Boolean(surgeryState?.active)}
-          surgeryPaused={Boolean(surgeryState?.paused)}
-          bleedingActive={Boolean(surgeryState?.bleedingActive)}
-          onHotspot={onHotspot}
-        />
+        <div className="relative flex flex-col items-center">
+          {drugToast && (
+            <div className="mb-1.5 px-3 py-1 rounded bg-emerald-500/25 border-2 border-emerald-400 text-emerald-200 text-xs font-black shadow-lg animate-bounce">
+              {drugToast}
+            </div>
+          )}
+          <PatientSvg
+            caseData={caseData}
+            snap={snap}
+            airway={airway}
+            preoxActive={preoxActive}
+            commandResponse={commandResponse}
+            bolusFlash={bolusFlash}
+            sensors={sensors}
+            ivArms={ivArms}
+            ivActive={ivActive}
+            nibpInflating={nibpInflating}
+            spo2Blocked={spo2Blocked}
+            surgeryActive={Boolean(surgeryState?.active)}
+            surgeryPaused={Boolean(surgeryState?.paused)}
+            surgeryCompleted={Boolean(surgeryState?.completed)}
+            bleedingActive={Boolean(surgeryState?.bleedingActive)}
+            onHotspot={onHotspot}
+          />
+        </div>
 
-        {/* Sağ: Tek Merkezli Havayolu + Defter + İlaç Arabası + Aspiratör */}
+        {/* Sağ: Pixel-Art Ekipman Cihazları */}
         <div className="flex flex-col gap-2 w-full max-w-[175px]">
           <button type="button" onClick={onOpenAirwayTray} className="rm-prop-btn !border-violet-500/50">
-            <Stethoscope className="w-6 h-6 text-violet-300" />
-            <span className="rm-prop-label">Havayolu Yönetimi</span>
+            <PixelAirwayCartIcon active={etco2On} />
+            <span className="rm-prop-label">Havayolu Arabası</span>
             <span className="text-[10px] text-violet-200 font-bold">
               {airway === 'Maske / Yok' ? 'Preoksijenasyon / ETT / LMA' : `Aktif: ${airway}`}
             </span>
           </button>
 
           <button type="button" onClick={onOpenDrugCart} className="rm-prop-btn">
-            <Syringe className={`w-6 h-6 ${anyIvOpen ? 'text-emerald-300' : 'text-amber-400'}`} />
-            <span className="rm-prop-label">İlaç Arabası / IV</span>
+            <PixelDrugCartIcon ivOpen={anyIvOpen} infCount={infusionCount} />
+            <span className="rm-prop-label">İlaç & Pompa Kulesi</span>
             <span className="text-[10px] text-slate-400">
-              {anyIvOpen ? 'İnfüzyon · Sıvı · Bolus' : 'Önce IV Damar Yolu Aç'}
+              {anyIvOpen ? `İnfüzyon (${infusionCount}) · Sıvı · Bolus` : 'Önce IV Damar Yolu Aç'}
             </span>
           </button>
 
           <button type="button" onClick={onOpenRecord} className="rm-prop-btn">
-            <ClipboardList className="w-5 h-5 text-amber-300" />
+            <PixelRecordBookIcon />
             <span className="rm-prop-label">Anestezi Defteri</span>
-            <span className="text-[10px] text-slate-400">Kayıt & Özet</span>
+            <span className="text-[10px] text-slate-400">Kayıt & Vaka Özeti</span>
           </button>
 
           <button type="button" onClick={onOpenSuction} className="rm-prop-btn !py-1.5">
-            <BookOpen className="w-4 h-4 text-sky-300" />
+            <PixelSuctionUnitIcon active={suctionActive} />
             <span className="text-[10px] font-bold text-slate-300">Aspiratör Ünitesi</span>
           </button>
         </div>
