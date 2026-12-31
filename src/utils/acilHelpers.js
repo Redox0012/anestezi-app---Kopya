@@ -176,6 +176,6 @@ export const createAcuteVentSettings = (patient, scenario = null) => {
   if (Number.isFinite(path.sevoDial)) sevo = path.sevoDial;
   else if (Number.isFinite(iv.bis) && iv.bis < 55) sevo = 2.0;
   else if (Number.isFinite(iv.bis) && iv.bis < 75 && path.kind !== 'opioid_apnea' && path.kind !== 'residual_nmb') sevo = 1.1;
-  return { mode: 'VCV', rate, vt: Math.round(predictedWeight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2, sevo };
+  return { mode: 'VCV', rate, vt: Math.round(predictedWeight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2, fgf: 3, sevo };
 };
 
