@@ -37,7 +37,9 @@ export const EVENTS = [
         ],
         hint: 'Hızlı hemodinamik destek için tek bir yol yok: efedrin, fenilefrin, noradrenalin, adrenalin, vazopressin, dopamin veya hızlı sıvı (RL / Plasma-Lyte / SF / albümin) kullanabilirsin.',
         ok: 'Tansiyon yükselmeye başladı.' },
-      { vague: 'Nedeni düzelt', actions: ['volatil_azalt', 'sivi_hizli', 'trendelenburg'], hint: 'Neden genelde derin anestezi veya volüm açığı: volatili azaltmak, sıvıyı hızlandırmak ya da bacakları yükseltmek işe yarar.', ok: 'Neden ele alındı.' }],
+      { vague: 'Nedeni düzelt', actions: ['volatil_azalt', 'sivi_hizli', 'trendelenburg'],
+        ventCheck: (v, b) => Number(v.sevo) <= Math.max(0, (Number(b?.sevo) || 0) - 0.5) && (Number(b?.sevo) || 0) > 0.2,
+        hint: 'Neden genelde derin anestezi veya volüm açığı: vaporizatörden sevofluranı azaltmak/kapatmak, sıvıyı hızlandırmak ya da bacakları yükseltmek işe yarar.', ok: 'Neden ele alındı.' }],
     bad: ['Propofol', 'Fentanil', 'Midazolam', 'Nitrogliserin', 'Nitroprussid'] },
   { id: 'bradycardia', phase: 'maintenance', title: 'Bradikardi', needsAirway: false,
     story: 'Cerrah peritonu geriyor / göz ve karın traksiyonu yapıyor. Nabız hızla düşüyor, tansiyon yavaşça iniyor.',
@@ -57,7 +59,9 @@ export const EVENTS = [
     story: 'Cerrahi uyaran arttı, hastanın nabzı hızla yükseliyor. Ağrı, yüzeyel anestezi veya gizli volüm açığı olabilir.',
     cues: ['Nabız yüksek', 'Tansiyon hafif yüksek', 'Yüzeyel anestezi / ağrı olabilir'], dev: { hr: 0.45, sys: 0.15, dia: 0.12 },
     steps: [
-      { vague: 'Nedeni ara', actions: ['agri_kontrol', 'derinlik_artir', 'volatil_artir', 'cerraha_haber', 'sivi_hizli'], hint: 'Taşikardide önce neden: ağrı, yüzeyel anestezi, kanama/hipovolemi veya hipoksi. Derinliği artırabilir veya sıvıyı hızlandırabilirsin.', ok: 'Neden değerlendirildi.' },
+      { vague: 'Nedeni ara', actions: ['agri_kontrol', 'derinlik_artir', 'volatil_artir', 'cerraha_haber', 'sivi_hizli'],
+        ventCheck: (v, b) => Number(v.sevo) >= (Number(b?.sevo) || 0) + 0.5,
+        hint: 'Taşikardide önce neden: ağrı, yüzeyel anestezi, kanama/hipovolemi veya hipoksi. Vaporizatörden sevofluranı artırabilir veya sıvıyı hızlandırabilirsin.', ok: 'Neden değerlendirildi.' },
       { vague: 'Nabzı kontrol et',
         drugs: [
           d('Fentanil', 'mcg/kg', 0.5, 2.5), d('Remifentanil', 'mcg/kg', 0.25, 1.2), d('Remifentanil', 'mcg/kg/dk', 0.05, 0.4), d('Morfin', 'mg/kg', 0.04, 0.15),
@@ -72,7 +76,9 @@ export const EVENTS = [
     story: 'Ağrılı cerrahi uyaran sırasında tansiyon yükseliyor. Hasta yüzeyel olabilir veya adrenerjik yanıt artmış olabilir.',
     cues: ['Tansiyon yüksek', 'Nabız hafif arttı'], dev: { hr: 0.2, sys: 0.35, dia: 0.3 },
     steps: [
-      { vague: 'Derinlik ve ağrı', actions: ['derinlik_artir', 'volatil_artir', 'agri_kontrol'], hint: 'Önce anestezi derinliği ve analjezi yeterli mi diye bak; volatili veya derinliği artırabilirsin.', ok: 'Derinlik gözden geçirildi.' },
+      { vague: 'Derinlik ve ağrı', actions: ['derinlik_artir', 'volatil_artir', 'agri_kontrol'],
+        ventCheck: (v, b) => Number(v.sevo) >= (Number(b?.sevo) || 0) + 0.5,
+        hint: 'Önce anestezi derinliği ve analjezi yeterli mi diye bak; vaporizatörden sevofluranı veya derinliği artırabilirsin.', ok: 'Derinlik gözden geçirildi.' },
       { vague: 'Tansiyonu düşür',
         drugs: [
           d('Fentanil', 'mcg/kg', 0.5, 2.5), d('Remifentanil', 'mcg/kg', 0.25, 1.2), d('Remifentanil', 'mcg/kg/dk', 0.05, 0.4),

@@ -127,6 +127,7 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
               obstructiveCapno={(ventMech?.bronchospasm ?? 0) > 0.25}
               extras={[
                 { label: 'Ppeak', value: scenarioStarted ? Math.round(vitals.ppeak) : '--', unit: 'cmH₂O', color: '#c4b5fd', warn: vitals.ppeak > 32 },
+                { label: 'MAC', value: scenarioStarted ? (ventMech?.mac ?? 0).toFixed(2) : '--', unit: `Sevo ${(ventSettings.sevo ?? 0).toFixed(1)}%`, color: '#fde047', warn: (ventMech?.mac ?? 0) > 2.2 },
                 { label: 'SICAKLIK', value: scenarioStarted ? `${vitals.temp}` : '--', unit: '°C', color: '#fb923c', warn: vitals.temp > 38.5 || vitals.temp < 35.5 },
                 { label: 'BIS', value: scenarioStarted ? Math.round(vitals.bis) : '--', unit: 'hedef 40–60', color: '#5eead4', warn: false },
                 { label: 'TOF', value: scenarioStarted ? `${Math.round(vitals.tof)}%` : '--', unit: 'ratio', color: '#fb7185', warn: scenarioStarted && vitals.tof < 90 },
@@ -144,8 +145,9 @@ export default function AcilPage({ isActive, audioMuted, setAudioMuted, doseInfo
               compliance={ventMech?.mech?.C} resistance={ventMech?.mech?.R} tau={ventMech?.mech?.tau} pmean={ventMech?.pmean}
               etco2={vitals.etco2} spo2={vitals.spo2} recruit={ventMech?.recruit ?? 0}
               peep={ventSettings.peep} fio2={ventSettings.fio2} mode={ventSettings.mode} settings={ventSettings}
+              sevoInfo={ventMech?.sevo}
               onSettingChange={(key, value) => sim.setVentSettings((previous) => ({ ...previous, [key]: value }))}
-              onResetSettings={() => sim.setVentSettings(createAcuteVentSettings(currentScenario.patient))}
+              onResetSettings={() => sim.setVentSettings(createAcuteVentSettings(currentScenario.patient, currentScenario))}
               onRecruit={sim.recruitVent}
             />
           )}

@@ -20,7 +20,7 @@
 .vx-alarms.live .vx-al { animation: vxBlink 1s steps(2) infinite; }
 @keyframes vxBlink { 50% { opacity: .35; } }
 .vx-main { display: grid; gap: 1rem; padding: 1rem 1.25rem; grid-template-columns: 1fr; }
-@media (min-width: 1000px) { .vx-main { grid-template-columns: 210px minmax(0, 1fr); align-items: stretch; } }
+@media (min-width: 1000px) { .vx-main { grid-template-columns: 200px minmax(0, 1fr) 235px; align-items: stretch; } }
 .vx-left { display: flex; flex-direction: column; align-items: center; gap: .6rem; border-radius: 1.2rem; padding: .6rem; background: radial-gradient(circle at 50% 30%, rgba(34,211,238,.10), rgba(2,6,23,.6) 70%); border: 1px solid rgba(148,163,184,.14); }
 .vx-bellows { width: 100%; max-width: 230px; height: auto; filter: drop-shadow(0 10px 24px rgba(8,145,178,.25)); }
 .vx-gasflow { stroke-dasharray: 3 7; animation: vxDash 1s linear infinite; }
@@ -67,3 +67,38 @@
 .vx-btn.ghost { background: transparent; }
 .vx-chip { font-size: .66rem; font-weight: 800; padding: .25rem .6rem; border-radius: 999px; border: 1px solid rgba(45,212,191,.4); color: #99f6e4; background: rgba(13,148,136,.12); }
 @media (prefers-reduced-motion: reduce) { .vx-gasflow, .vx-led.ok, .vx-btn.busy, .vx-alarms.live .vx-al { animation: none !important; } }
+
+/* ───────────── Sevofluran Vaporizatörü & MAC Kartı ───────────── */
+.vx-vap { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: .55rem; padding: .75rem .7rem; border-radius: 1.2rem; border: 1px solid rgba(234,179,8,.28); background: linear-gradient(180deg, rgba(30,41,59,.68), rgba(2,6,23,.92)); box-shadow: inset 0 1px 0 rgba(250,204,21,.1); }
+.vx-vap.lit { border-color: rgba(250,204,21,.55); box-shadow: 0 0 24px rgba(234,179,8,.14), inset 0 1px 0 rgba(250,204,21,.18); }
+.vx-vap.off { opacity: .55; }
+.vx-vap-head { width: 100%; display: flex; align-items: center; justify-content: space-between; padding-bottom: .35rem; border-bottom: 2px solid #eab308; }
+.vx-vap-badge { font-size: .65rem; font-weight: 900; letter-spacing: .12em; color: #020617; background: #facc15; padding: .15rem .48rem; border-radius: .4rem; }
+.vx-vap-led { width: .55rem; height: .55rem; border-radius: 50%; background: #475569; }
+.vx-vap-led.on { background: #facc15; box-shadow: 0 0 10px #facc15; animation: vxPulse 1.6s infinite; }
+.vx-dial-wrap { position: relative; width: 162px; height: 162px; cursor: grab; touch-action: none; user-select: none; outline: none; }
+.vx-dial-wrap:active { cursor: grabbing; }
+.vx-dial-svg { width: 100%; height: 100%; display: block; }
+.vx-dial-readout { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2px; pointer-events: none; }
+.vx-dial-readout strong { font-family: ui-monospace, monospace; font-size: 1.45rem; font-weight: 900; color: #fef08a; text-shadow: 0 0 10px rgba(250,204,21,.45); }
+.vx-dial-readout span { font-size: .72rem; font-weight: 800; color: #eab308; margin-top: .25rem; }
+.vx-vap-btns { display: flex; align-items: center; gap: .35rem; width: 100%; justify-content: center; }
+.vx-vap-btns button { height: 1.85rem; padding: 0 .5rem; border-radius: .55rem; border: 1px solid #334155; background: rgba(15,23,42,.85); color: #e2e8f0; display: inline-flex; align-items: center; justify-content: center; gap: .25rem; font-size: .62rem; font-weight: 800; cursor: pointer; }
+.vx-vap-btns button:hover:not(:disabled) { border-color: #facc15; color: #fef08a; }
+.vx-vap-btns button:disabled { opacity: .35; cursor: not-allowed; }
+.vx-vap-off { color: #fca5a5 !important; border-color: rgba(244,63,94,.4) !important; }
+.vx-mac-box { width: 100%; border-radius: .9rem; padding: .55rem .65rem; border: 1px solid rgba(148,163,184,.2); background: rgba(2,6,23,.85); }
+.vx-mac-box.opt { border-color: rgba(52,211,153,.45); }
+.vx-mac-box.deep { border-color: rgba(251,191,36,.5); }
+.vx-mac-box.crit { border-color: rgba(244,63,94,.7); background: rgba(69,10,10,.45); }
+.vx-mac-top { display: flex; align-items: baseline; justify-content: space-between; }
+.vx-mac-top span { font-size: .65rem; font-weight: 900; letter-spacing: .1em; color: #94a3b8; }
+.vx-mac-top b { font-family: ui-monospace, monospace; font-size: 1.65rem; line-height: 1.05; color: #fde047; text-shadow: 0 0 12px rgba(250,204,21,.35); }
+.vx-mac-status { font-size: .64rem; font-weight: 800; color: #cbd5e1; margin-top: .15rem; }
+.vx-mac-box.opt .vx-mac-status { color: #6ee7b7; }
+.vx-mac-box.deep .vx-mac-status { color: #fcd34d; }
+.vx-mac-box.crit .vx-mac-status { color: #fda4af; }
+.vx-mac-sub { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; margin-top: .4rem; padding-top: .35rem; border-top: 1px solid rgba(148,163,184,.12); font-family: ui-monospace, monospace; }
+.vx-mac-sub small { display: block; font-size: .56rem; color: #64748b; }
+.vx-mac-sub span { font-size: .78rem; font-weight: 800; color: #e2e8f0; }
+.vx-mac-foot { margin-top: .3rem; font-size: .56rem; color: #64748b; line-height: 1.25; }

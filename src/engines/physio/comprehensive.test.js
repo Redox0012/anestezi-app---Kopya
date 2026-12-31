@@ -125,3 +125,31 @@ test('arrestSnapshot pre-arrest risk nedenlerini üretir ve stabilizasyonda risk
   const after = arrestSnapshot(acil.sim);
   assert.ok(after.arrestRisk < warn.arrestRisk, `stabilizasyonda arrest riski düşmeli: ${warn.arrestRisk} -> ${after.arrestRisk}`);
 });
+
+test('sevofluran vaporizatörü ve MAC fizyolojisi: dozla derinleşir, tansiyonu düşürür, yüksek FiO₂/O₂ flush atılımı hızlandırır', () => {
+  const mkVent = () => {
+    const s = createPhysio({ age: 40, weight: 70, height: 170 }, {}, { noVariability: true });
+    setInputs(s, { mode: 'VCV', rate: 14, vt: 500, peep: 5, fio2: 0.5, device: 'ETT' });
+    step(s, 30);
+    return s;
+  };
+  const s = mkVent();
+  const base = step(s, 1);
+  giveDrug(s, 'sevoflurane', 3.0);
+  const deep = step(s, 360);
+  assert.ok(deep.mac > 0.8 && deep.sevo.et > 1.5, `MAC ve EtSevo yükselmeli: mac=${deep.mac}, et=${deep.sevo.et}`);
+  assert.ok(deep.bis < 55 && deep.map < base.map * 0.88, `BIS ve MAP düşmeli: bis=${deep.bis}, map=${base.map}->${deep.map}`);
+
+  // Yüksek FiO₂ + O₂ flush atılımı hızlandırır
+  const runWashout = (fio2, o2Flush) => {
+    const w = mkVent();
+    giveDrug(w, 'sevoflurane', 3.0);
+    step(w, 300);
+    giveDrug(w, 'sevoflurane', 0);
+    setInputs(w, { fio2, o2Flush });
+    return step(w, 180).mac;
+  };
+  const lowO2Mac = runWashout(0.35, false);
+  const highO2Mac = runWashout(1.0, true);
+  assert.ok(highO2Mac < lowO2Mac * 0.85, `yüksek FiO₂/O₂ flush MAC atılımını hızlandırmalı: ${lowO2Mac.toFixed(2)} vs ${highO2Mac.toFixed(2)}`);
+});

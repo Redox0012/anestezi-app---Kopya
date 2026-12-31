@@ -263,7 +263,16 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
     </div>
   );
 
-  const medFormProps = { step, patient, medications, setMedications, detachedDrugNote, setDetachedDrugNote, onConfirmClock, onApplyMedication: physio.applyMedication };
+  const medFormProps = {
+    step, patient, medications, setMedications, detachedDrugNote, setDetachedDrugNote, onConfirmClock,
+    onApplyMedication: (row) => {
+      const ok = physio.applyMedication(row);
+      if (ok && /sevofluran/i.test(row.drug || '') && row.unit === '%' && Number.isFinite(Number(row.dose))) {
+        setVentSettings((prev) => ({ ...prev, sevo: Number(row.dose) }));
+      }
+      return ok;
+    },
+  };
 
   return (
     <div className="idame-page">
@@ -371,6 +380,7 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
                       { label: 'Pplat', value: airwaySupportsEtco2 ? Math.round(respiratoryState.plateauPressure) : '--', unit: 'cmH₂O', color: '#fb923c' },
                       { label: 'AutoPEEP', value: airwaySupportsEtco2 ? respiratoryState.autoPeep.toFixed(1) : '--', unit: 'cmH₂O', color: '#f87171' },
                       { label: 'BIS', value: sensors.ecg ? bisValue : '--', unit: 'index', color: '#c4b5fd' },
+                      { label: 'MAC', value: airwaySupportsEtco2 ? (physioSnap?.mac ?? 0).toFixed(2) : '--', unit: `Sevo ${(ventSettings.sevo ?? 0).toFixed(1)}%`, color: '#fde047' },
                       { label: 'Hipnoz', value: `${sedationPct}%`, unit: 'etki düzeyi', color: '#a78bfa' },
                       { label: 'TOF', value: tofDisplay, unit: 'ratio', color: '#fb7185' },
                       { label: 'OAB', value: sensors.nibp ? calculateMap(vitals.systolic, vitals.diastolic) : '--', unit: 'mmHg', color: '#f0abfc' },
@@ -394,6 +404,7 @@ export default function IdamePage({ audioMuted = false, setAudioMuted = () => {}
                   drivingPressure={respiratoryState.drivingPressure} compliance={respiratoryState.compliance} resistance={respiratoryState.resistance}
                   tau={respiratoryState.tau} pmean={respiratoryState.pmean} etco2={respiratoryState.etco2} spo2={respiratoryState.spo2} recruit={respiratoryState.recruit}
                   peep={ventSettings.peep} fio2={ventSettings.fio2} agent={confirmedVolatile} mode={ventSettings.mode} settings={ventSettings}
+                  sevoInfo={physioSnap?.sevo}
                   onSettingChange={(key, value) => setVentSettings((previous) => ({ ...previous, [key]: value }))}
                   onResetSettings={() => setVentSettings(defaultVentSettings(patient))}
                   onRecruit={(seconds) => startRecruitment(physio.sim, seconds)}

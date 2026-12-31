@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, BellOff, Minus, Plus, RotateCcw, Wind, X, Zap } from 'lucide-react';
 import './Ventilator.css';
 import Bellows from './Bellows.jsx';
+import SevoVaporizer from './SevoVaporizer.jsx';
 import { clamp, makeBreath } from './breathModel.js';
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -110,10 +111,12 @@ const MODES = [{ id: 'VCV', name: 'VCV', sub: 'Hacim kontrollü' }, { id: 'PCV',
 export default function Ventilator(props) {
   const {
     modal = false, onClose, active, rr = 12, vt = 450, ppeak = 16, plateauPressure, autoPeep = 0, drivingPressure, peep = 5, minuteVentilation,
-    agent = '', mode = 'VCV', settings, onSettingChange, onResetSettings, compliance, resistance, tau, pmean, etco2, spo2, recruit = 0, onRecruit, title = 'Ventilatör',
+    agent = '', mode = 'VCV', settings, onSettingChange, onResetSettings, compliance, resistance, tau, pmean, etco2, spo2, recruit = 0, onRecruit,
+    sevoInfo = null, title = 'Ventilatör',
   } = props;
   const set = settings || { mode, rate: rr, vt, peep, fio2: num(props.fio2, 50), inspiratoryPressure: 15, ie: 2 };
   const ieSet = num(set.ie, 2);
+  const sevoDial = num(set.sevo, num(sevoInfo?.dial, 0));
   const peepSet = num(set.peep, peep);
   const peepTot = peepSet + num(autoPeep);
   const pplat = num(plateauPressure, peepTot + vt / 55);
@@ -148,12 +151,12 @@ export default function Ventilator(props) {
   }, [active, ppeak, pmax, rr, mv, autoPeep, dP, spo2, etco2, set.mode, set.rate, set.vt]);
   useEffect(() => { if (!silenced) return undefined; const id = setTimeout(() => setSilenced(false), 60000); return () => clearTimeout(id); }, [silenced]);
 
-  const change = (k, v) => { if (k === 'fio2') { setFlush(null); fio2Before.current = null; } onSettingChange?.(k, v); };
-  const doFlush = () => { if (flush) return; fio2Before.current = set.fio2; onSettingChange?.('fio2', 100); setFlush(30); };
+  const change = (k, v) => { if (k === 'fio2') { setFlush(null); fio2Before.current = null; onSettingChange?.('o2Flush', false); } onSettingChange?.(k, v); };
+  const doFlush = () => { if (flush) return; fio2Before.current = set.fio2; onSettingChange?.('fio2', 100); onSettingChange?.('o2Flush', true); setFlush(30); };
   useEffect(() => {
     if (!flush) return undefined;
     const id = setTimeout(() => {
-      if (flush <= 1) { if (fio2Before.current !== null) onSettingChange?.('fio2', fio2Before.current); fio2Before.current = null; setFlush(null); } else setFlush(flush - 1);
+      if (flush <= 1) { if (fio2Before.current !== null) onSettingChange?.('fio2', fio2Before.current); onSettingChange?.('o2Flush', false); fio2Before.current = null; setFlush(null); } else setFlush(flush - 1);
     }, 1000);
     return () => clearTimeout(id);
   }, [flush, onSettingChange]);
@@ -182,7 +185,7 @@ export default function Ventilator(props) {
 
       <div className="vx-main">
         <div className="vx-left">
-          <Bellows paramsRef={paramsRef} active={active} agent={agent} />
+          <Bellows paramsRef={paramsRef} active={active} agent={sevoDial > 0 ? 'Sevofluran' : agent} />
           <div className="vx-iebox"><span>İ:E</span><b>{active ? ieText : '--'}</b><span>Pmean</span><b>{active ? num(pmean, peepTot + dP * 0.35).toFixed(1) : '--'}</b></div>
         </div>
         <div className="vx-center">
@@ -193,6 +196,16 @@ export default function Ventilator(props) {
             ))}
           </div>
         </div>
+        <SevoVaporizer
+          dial={sevoDial}
+          fi={num(sevoInfo?.fi, 0)}
+          et={num(sevoInfo?.et, 0)}
+          mac={num(sevoInfo?.mac, 0)}
+          mac1={num(sevoInfo?.mac1, 2.0)}
+          active={active}
+          disabled={!onSettingChange}
+          onChange={(v) => change('sevo', v)}
+        />
         
       </div>
 

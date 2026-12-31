@@ -153,21 +153,26 @@ function drugStep(s, h) {
 }
 
 function volatileStep(s, h) {
-  const r = s.resp; const p = s.p;
+  const r = s.resp; const p = s.p; const inp = s.inputs;
   const fat = clamp(0.2 + 0.012 * (p.bmi - 25), 0.12, 0.45);
   const vols = [0.1 * p.wt, 0.45 * p.wt, fat * p.wt];
   const w = [0.75, 0.19, 0.06];
   const q = Math.max(0.3, s.cv.co);
   const hm = (h / 60) * GAS_EXCHANGE_RESPONSE;
+  // Yüksek FiO₂ ve O₂ flush taze gaz akışını artırarak devredeki volatil atılımını/dengelenmesini hızlandırır
+  const o2WashBoost = 1 + 1.8 * clamp(((inp.fio2 || 0.21) - 0.5) / 0.5, 0, 1) + (inp.o2Flush ? 2.8 : 0);
+  const tauCircuit = 50 / o2WashBoost;
   Object.values(s.vol).forEach((v) => {
-    v.FI += (v.dial - v.FI) * (1 - Math.exp(-h / 50));
+    v.FI += (v.dial - v.FI) * (1 - Math.exp(-h / tauCircuit));
     const fv = w[0] * v.Ft[0] + w[1] * v.Ft[1] + w[2] * v.Ft[2];
     const lam = v.def.lambda;
     const dFA = (Math.max(0, r.va) * (v.FI - v.FA) - lam * q * (v.FA - fv)) / Math.max(0.4, p.frcL);
     v.FA = Math.max(0, v.FA + dFA * hm);
     for (let i = 0; i < 3; i += 1) v.Ft[i] += ((w[i] * q * (v.FA - v.Ft[i])) / (vols[i] * v.def.tissue[i])) * hm;
     const mac = volMac(p, v.def);
-    v.ce += (v.FA / mac - v.ce) * (1 - Math.exp(-h / 150));
+    const tauCe = v.dial === 0 ? 80 / (1 + 0.5 * clamp(((inp.fio2 || 0.21) - 0.5) / 0.5, 0, 1)) : 120;
+    v.ce += (v.FA / mac - v.ce) * (1 - Math.exp(-h / tauCe));
+    if (v.ce < 1e-4 && v.dial === 0 && v.FA < 0.01) v.ce = 0;
     v.mac = mac;
   });
 }
@@ -196,8 +201,9 @@ function collect(s) {
     raw.vdHyp = Math.max(raw.vdHyp, 0.9 * hill(m, 1.6, 2.2));
     raw.arDil = 1 - (1 - raw.arDil) * (1 - clamp(0.72 * dd.dep * hill(m, 1.2, 1.4), 0, 0.9));
     raw.venDil = 1 - (1 - raw.venDil) * (1 - 0.12 * dd.dep * hill(m, 1.2, 1.4));
-    raw.cDep += 0.2 * dd.dep * hill(m, 1.4, 1.5);
-    raw.symDep += 0.4 * dd.dep * hill(m, 1.1, 1.4);
+    raw.cDep += 0.22 * dd.dep * hill(m, 1.35, 1.5);
+    raw.symDep += 0.48 * dd.dep * hill(m, 1.1, 1.4);
+    raw.condBlock += 0.15 * dd.dep * hill(m, 2.0, 2.2); // yüksek MAC'ta barorefleks körelir ve nabız düşer
     raw.bronchoD += 0.55 * hill(m, 1.0, 1.5);
     raw.bronchoC += dd.irritant * (p.flags.smoker || p.flags.asthma ? 0.5 : 0.1) * hill(m, 0.5, 2) * (s.stimAirway ? 1 : 0);
     if (dd.key === 'des' && s.cv.desSym > 0) raw.symAct += s.cv.desSym;
@@ -577,7 +583,11 @@ function snapshot(s) {
     tof: { block, count, ratio }, bv: cv.bv, bleedPct: 1 - cv.bv / s.p.bv0, hb: s.p.hb,
     recruit: s.recruit, collapse: !!cv.collapse, arrest: !!cv.arrest, S: cv.S, mech: s.mech, bronchospasm: s.bronchoSpasm, rigid: o.rigid,
     reaction: s.react ? { kind: s.react.kind, M: s.react.M } : null, mh: s.mh ? s.mh.H : 0, spinal: s.spinal ? s.spinal.F : 0,
-    stimResp: s.stimResp || 0, bd: cv.bd, volatileMac: Object.fromEntries(Object.values(s.vol).map((v) => [v.key, { fa: v.FA, ce: v.ce, mac: v.mac }])),
+    stimResp: s.stimResp || 0, bd: cv.bd, volatileMac: Object.fromEntries(Object.values(s.vol).map((v) => [v.key, { fa: v.FA, fi: v.FI, dial: v.dial, ce: v.ce, mac: v.mac }])),
+    mac: Object.values(s.vol).reduce((sum, v) => sum + (v.ce || 0), 0),
+    sevo: s.vol.sevoflurane
+      ? { dial: s.vol.sevoflurane.dial, fi: s.vol.sevoflurane.FI, et: s.vol.sevoflurane.FA, mac: s.vol.sevoflurane.ce, mac1: s.vol.sevoflurane.mac || volMac(s.p, DRUGS.sevoflurane.vol) }
+      : { dial: 0, fi: 0, et: 0, mac: 0, mac1: volMac(s.p, DRUGS.sevoflurane.vol) },
     ce: Object.fromEntries(Object.values(s.drugs).map((d) => [d.key, d.ce])),
     K: s.K, glucose: s.glucose, irr: s.irr, arrestRisk: s.arrestRisk, tension: s.tension, vili: s.vili, absAtel: s.absAtel, fluidOverload: s.fluidOverload,
     arrestState: arrestSnapshot(s),
