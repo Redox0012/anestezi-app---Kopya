@@ -63,7 +63,7 @@ export const defaultVentSettings = (patient) => {
   const rate = age < 1 ? 32 : age < 5 ? 24 : age < 12 ? 18 : 12;
   const male = isMale(patient.sex);
   const weight = age < 12 ? patient.weight : Math.max(40, (male ? 50 : 45.5) + 0.91 * (patient.height - 152.4));
-  return { mode: 'VCV', rate, vt: Math.round(weight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2, sevo: 0 };
+  return { mode: 'VCV', rate, vt: Math.round(weight * 7), inspiratoryPressure: 15, peep: 5, fio2: 50, ie: 2, fgf: 3, sevo: 0 };
 };
 
 export const pickRandom = (list) => list[Math.floor(Math.random() * list.length)];

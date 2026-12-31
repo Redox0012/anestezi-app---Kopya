@@ -9,6 +9,7 @@ export function ventilatorInputs(settings = {}, device = 'ETT') {
     peep: connected ? peep : 0, fio2: connected ? number(settings.fio2, 50) / 100 : 0.35,
     pInsp: connected ? Math.max(0, number(settings.inspiratoryPressure, 15) - peep) : 0,
     ie: number(settings.ie, 2), device: connected ? device : 'none',
+    fgf: Math.max(0.5, number(settings.fgf, 3)),
     o2Flush: Boolean(settings.o2Flush),
   };
 }

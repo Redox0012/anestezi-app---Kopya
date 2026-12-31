@@ -221,6 +221,7 @@ export default function Ventilator(props) {
               : <Param label={spont ? 'Basınç desteği (üst)' : 'Pinsp (üst)'} unit="cmH₂O" value={num(set.inspiratoryPressure, 15)} min={8} max={40} onChange={(v) => change('inspiratoryPressure', v)} color="#38bdf8" hint={`PEEP üzerine ${Math.max(0, num(set.inspiratoryPressure, 15) - peepSet)}`} />}
             <Param label="PEEP" unit="cmH₂O" value={peepSet} min={0} max={20} onChange={(v) => change('peep', v)} color="#fbbf24" />
             <Param label="FiO₂" unit="%" value={num(set.fio2, 50)} min={21} max={100} onChange={(v) => change('fio2', v)} color="#4ade80" hint={flush ? `O₂ flush: ${flush} sn` : undefined} />
+            <Param label="Taze gaz (FGF)" unit="L/dk" value={num(set.fgf, 3)} min={0.5} max={10} step={0.5} onChange={(v) => change('fgf', v)} format={(v) => v.toFixed(1)} color="#facc15" hint="Yüksek FGF sevo atılımını hızlandırır" />
             <Param label="İnspirasyon : ekspirasyon" unit="1 : E" value={ieSet} min={0.5} max={4} step={0.5} onChange={(v) => change('ie', v)} format={(v) => `1:${Number.isInteger(v) ? v : v.toFixed(1)}`} color="#c084fc" disabled={spont} hint={spont ? 'Spontanda hasta belirler' : 'Ekspirasyonu uzatmak oto-PEEP’i azaltır'} />
             <Param label="Basınç sınırı" unit="cmH₂O" value={pmax} min={20} max={60} onChange={setPmax} color="#fb7185" hint="Aşılınca yüksek basınç alarmı" />
           </div>

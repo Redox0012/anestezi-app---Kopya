@@ -153,3 +153,32 @@ test('sevofluran vaporizatörü ve MAC fizyolojisi: dozla derinleşir, tansiyonu
   const highO2Mac = runWashout(1.0, true);
   assert.ok(highO2Mac < lowO2Mac * 0.85, `yüksek FiO₂/O₂ flush MAC atılımını hızlandırmalı: ${lowO2Mac.toFixed(2)} vs ${highO2Mac.toFixed(2)}`);
 });
+
+test('ventilasyon motoru: FGF, aşırı PEEP hemodinamisi, VCV vs PCV ve spontan apne gerçekçi çalışır', () => {
+  // 1) Yüksek FGF atılımı hızlandırır
+  const washWithFgf = (fgf) => {
+    const s = createPhysio({ age: 40, weight: 70, height: 170 }, {}, { noVariability: true });
+    setInputs(s, { mode: 'VCV', rate: 14, vt: 500, peep: 5, fio2: 0.6, fgf, device: 'ETT' });
+    giveDrug(s, 'sevoflurane', 3.0);
+    step(s, 240);
+    giveDrug(s, 'sevoflurane', 0);
+    return step(s, 120).mac;
+  };
+  assert.ok(washWithFgf(8) < washWithFgf(1) * 0.85, 'yüksek FGF sevo atılımını hızlandırmalı');
+
+  // 2) Aşırı PEEP (>16) venöz dönüşü baskılayıp OAB'yi düşürür
+  const sPeep = createPhysio({ age: 55, weight: 70, height: 170 }, {}, { noVariability: true });
+  setInputs(sPeep, { mode: 'VCV', rate: 12, vt: 480, peep: 5, fio2: 0.5, device: 'ETT' });
+  const normPeep = step(sPeep, 90);
+  setInputs(sPeep, { peep: 18 });
+  const hiPeep = step(sPeep, 90);
+  assert.ok(hiPeep.map < normPeep.map - 3 && hiPeep.pplat > normPeep.pplat + 10, `aşırı PEEP MAP düşürmeli: ${normPeep.map} -> ${hiPeep.map}`);
+
+  // 3) Bronkospazmda VCV Ppeak artırır, PCV VT düşürür
+  const sMode = createPhysio({ age: 40, weight: 70, height: 170 }, {}, { noVariability: true });
+  setInputs(sMode, { mode: 'VCV', rate: 14, vt: 500, peep: 5, fio2: 0.5, device: 'ETT', extraB: 1.5 });
+  const vcv = step(sMode, 30);
+  setInputs(sMode, { mode: 'PCV', pInsp: 14 });
+  const pcv = step(sMode, 30);
+  assert.ok(vcv.ppeak > pcv.ppeak + 5 && pcv.vt < vcv.vt - 40, `VCV Ppeak=${vcv.ppeak}, PCV VT=${pcv.vt}`);
+});

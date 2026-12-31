@@ -9,4 +9,5 @@ export { resolveDrug } from './drugs.js';
 export { assessDrug, parseTags } from './risk.js';
 export { medicationInput, infusionMgPerMin, newAdministrationId } from './medicationInput.js';
 export { ventilatorInputs } from './ventilatorInputs.js';
+export * from './ventilation.js';
 export * from './arrest.js';
