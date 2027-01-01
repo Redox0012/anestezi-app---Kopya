@@ -119,7 +119,7 @@ export default function App() {
           )}
           {visitedTabs.realistic && (
             <div hidden={activeTab !== 'realistic'}>
-              <WorkspaceTheme variant="idame"><TeknikerPage isActive={activeTab === 'realistic'} audioMuted={audioMuted} doseInfo={DOSE_INFO} /></WorkspaceTheme>
+              <TeknikerPage isActive={activeTab === 'realistic'} audioMuted={audioMuted} doseInfo={DOSE_INFO} />
             </div>
           )}
           {activeTab === 'profile' && <WorkspaceTheme variant="profile"><ProfileTab /></WorkspaceTheme>}
