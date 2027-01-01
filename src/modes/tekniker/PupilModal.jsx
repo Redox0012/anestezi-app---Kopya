@@ -9,8 +9,8 @@ export default function PupilModal({ snap, onClose }) {
   const radiusPx = Math.max(5, Math.min(22, shownMm * 2.6));
 
   return (
-    <div className="rm-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="rm-modal-card !max-w-md">
+    <div className="tk-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="tk-modal-card !max-w-md">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <h2 className="text-sm font-black text-cyan-300 flex items-center gap-2">
             <Eye className="w-4 h-4" /> Pupilla & Işık Refleksi Muayenesi

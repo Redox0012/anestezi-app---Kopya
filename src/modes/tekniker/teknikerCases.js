@@ -1,6 +1,6 @@
-// Gerçekçi Mod için izole, zenginleştirilmiş vaka tanımları (Acil & İdame kalitesinde anamnez)
+// Tekniker Modu için izole, zenginleştirilmiş vaka tanımları (Acil & İdame kalitesinde anamnez)
 
-export const REALISTIC_CASES = [
+export const TEKNIKER_CASES = [
   {
     id: 'real_young_healthy',
     title: 'Genç Sağlıklı Hasta · Laparoskopik Kolesistektomi',

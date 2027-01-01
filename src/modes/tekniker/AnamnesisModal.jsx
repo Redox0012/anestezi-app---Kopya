@@ -24,8 +24,8 @@ export default function AnamnesisModal({ caseData, snap, onClose }) {
   };
 
   return (
-    <div className="rm-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="rm-modal-card !max-w-3xl">
+    <div className="tk-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="tk-modal-card !max-w-3xl">
         <div className="flex items-center justify-between pb-3 border-b border-amber-500/30">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300">

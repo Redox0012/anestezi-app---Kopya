@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Stethoscope, Volume2, Wrench, X } from 'lucide-react';
-import { playAuscultationSound } from './realisticAudio.js';
+import { playAuscultationSound } from './teknikerAudio.js';
 
 export default function StethoscopeModal({
   snap,
@@ -67,8 +67,8 @@ export default function StethoscopeModal({
   };
 
   return (
-    <div className="rm-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="rm-modal-card !max-w-xl">
+    <div className="tk-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="tk-modal-card !max-w-xl">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <h2 className="text-sm font-black text-sky-300 flex items-center gap-2">
             <Stethoscope className="w-4 h-4" /> Steteskop ile Oskültasyon (Zoom-In)
@@ -92,7 +92,7 @@ export default function StethoscopeModal({
             <path d="M 170 55 L 125 85 M 170 55 L 215 85" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round" opacity="0.65" />
 
             {/* Sağ Akciğer (ekranın sol tarafı, anatomik sağ) */}
-            <g className="rm-hotspot" onClick={() => listen('right')}>
+            <g className="tk-hotspot" onClick={() => listen('right')}>
               <ellipse
                 cx="116"
                 cy="104"
@@ -109,7 +109,7 @@ export default function StethoscopeModal({
             </g>
 
             {/* Sol Akciğer (ekranın sağ tarafı, anatomik sol) */}
-            <g className="rm-hotspot" onClick={() => listen('left')}>
+            <g className="tk-hotspot" onClick={() => listen('left')}>
               <ellipse
                 cx="224"
                 cy="104"
@@ -126,7 +126,7 @@ export default function StethoscopeModal({
             </g>
 
             {/* Mide / Epigastrium */}
-            <g className="rm-hotspot" onClick={() => listen('stomach')}>
+            <g className="tk-hotspot" onClick={() => listen('stomach')}>
               <ellipse
                 cx="170"
                 cy="178"

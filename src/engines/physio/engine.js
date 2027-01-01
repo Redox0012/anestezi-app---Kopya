@@ -30,7 +30,7 @@ export function createPhysio(rawPatient, base = {}, opts = {}) {
     resp: { P1: 40, B2: 40, fao2: 0.14, spo2: 0.98, sa: 0.98, v0, ve0, va0, C1, C2: 12 * C1, g: (4 * v0) / 200, rr: p.rr0, vt: ve0 / p.rr0 * 1000, ve: ve0, va: va0, fads: 0.05, ppeak: 0, pplat: 0, peepi: 0, pmean: 0, pao2: 95, etco2: 38, vdTot: p.vdAnat },
     temp: base.temp || 36.6, t0Temp: base.temp || 36.6, nmbBlock: 0, nmbCountReady: 0, bis: 96, sedation: 0, analgesia: 0,
     recruit: 0, fx: newFx(), U_H: 0, U_A: 0, vdTot: 0, bronchoSpasm: 0, rigid: 0, extra: {},
-    inputs: { mode: 'SPONT', rate: p.rr0, vt: ve0 / p.rr0 * 1000, peep: 0, fio2: 0.21, fgf: 3, o2Flush: false, pInsp: 0, device: 'none', maneuver: 0, posFactor: 1, pneumo: false, warming: false, bleedMlMin: 0, fluidMlH: 0, lossMlH: 0, laryngospasm: 0, vagalStim: 0, exposure: 0.5, ie: 2, extraB: 0, extraShunt: 0, vco2Mult: 1, refPeep: 5, recruitUntil: 0 },
+    inputs: { mode: 'SPONT', rate: p.rr0, vt: ve0 / p.rr0 * 1000, peep: 0, fio2: 0.21, fgf: 3, o2Flush: false, pInsp: 0, device: 'none', maneuver: 0, posFactor: 1, pneumo: false, warming: false, bleedMlMin: 0, fluidMlH: 0, lossMlH: 0, laryngospasm: 0, vagalStim: 0, exposure: 0.5, ie: 2, extraB: 0, extraShunt: 0, vco2Mult: 1, refPeep: 5, recruitUntil: 0, volatileAccel: 1 },
     log: [],
     // Müdahale bedeli / ventilatör etkileri durumları
     K: p.flags.ckd ? 4.7 : 4.2, irr: 0, glucose: p.flags.diabetes ? 150 : 95, kBolus: [], gluBolus: [],
@@ -112,7 +112,7 @@ function drugStep(s, h) {
     d.a = [a1, a2, a3];
     const scale = d.def.conc === 'ng' ? 1000 : 1;
     d.cp = (a1 / v1) * scale;
-    const boost = d.def.sugBind && s.drugs.sugammadex && s.drugs.sugammadex.a[0] > 0.5 ? 3 : 1; // sugammadeks varken NMJ konsantrasyonu hızla boşalır
+    const boost = d.def.sugBind && s.drugs.sugammadex && s.drugs.sugammadex.a[0] > 0.5 ? 9 : 1; // sugammadeks varken NMJ konsantrasyonu hızla boşalır (2 mg/kg ile ~2-3 dk'da TOF toparlanır)
     d.ce += (d.cp - d.ce) * (1 - Math.exp(-ke0 * boost * h));
     if (d.ce < 1e-6) d.ce = 0;
   });
@@ -142,7 +142,8 @@ function drugStep(s, h) {
 }
 
 function volatileStep(s, h) {
-  volatileGasStep(s, h);
+  // volatileAccel: eğitim modlarında uçucu ajan dengelenmesini oynanabilir tempoya hızlandırır (varsayılan 1 = gerçek zaman)
+  volatileGasStep(s, h * Math.max(1, Number(s.inputs.volatileAccel) || 1));
 }
 
 function collect(s) {
