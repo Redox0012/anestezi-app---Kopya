@@ -1,4 +1,4 @@
-// Gerçekçi Mod için izole Web Audio API sentezleyicisi:
+// Tekniker Modu için izole Web Audio API sentezleyicisi:
 // 1) SpO2 değerine göre perdesi (pitch) kalınlaşan nabız bip sesi
 // 2) Kritik vital değerler için ayırt edici klinik alarm tonu
 // 3) Steteskop oskültasyonu (solunum / hışıltı / mide fokurdama)

@@ -21,8 +21,8 @@ export default function AnesthesiaRecordModal({
   };
 
   return (
-    <div className="rm-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="rm-modal-card !max-w-3xl">
+    <div className="tk-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="tk-modal-card !max-w-3xl">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <ClipboardList className="w-4 h-4 text-amber-300" />
